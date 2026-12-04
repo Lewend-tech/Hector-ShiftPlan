@@ -2,120 +2,85 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HECTOR Smart PDF Import</title>
 <meta name="theme-color" content="#690708">
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;
-background:#f6f3f3;
-color:#251b1b;
-font:16px system-ui;
-}
-header{
-background:#690708;
-color:white;
-padding:20px;
-display:flex;
-align-items:center;
-gap:15px;
-}
+body{margin:0;background:#f6f3f3;color:#251b1b;font:16px system-ui}
+header{background:#690708;color:white;padding:20px;display:flex;align-items:center;gap:15px}
 header img{width:60px}
 h1{font-size:22px;margin:0}
-main{
-max-width:1100px;
-margin:auto;
-padding:16px;
-}
-section{
-background:white;
-border:1px solid #e5dada;
-border-radius:14px;
-padding:20px;
-margin-bottom:16px;
-}
-button{
-background:#690708;
-color:white;
-border:0;
-border-radius:9px;
-padding:14px;
-font:inherit;
-cursor:pointer;
-margin:8px 0;
-}
+main{max-width:1100px;margin:auto;padding:16px}
+section{background:white;border:1px solid #e5dada;border-radius:14px;padding:20px;margin-bottom:16px}
+button{background:#690708;color:white;border:0;border-radius:9px;padding:14px;font:inherit;cursor:pointer;margin:8px 0}
 button:disabled{opacity:.5}
-input{
-width:100%;
-padding:15px;
-border:2px dashed #690708;
-border-radius:10px;
-}
-pre{
-white-space:pre-wrap;
-overflow-wrap:anywhere;
-font-size:13px;
-}
+input,select{width:100%;padding:12px;border:1px solid #cbbaba;border-radius:9px;margin:8px 0;font:inherit}
+#pdfFile{border:2px dashed #690708}
 .scroll{overflow:auto}
-table{
-border-collapse:collapse;
-width:100%;
-font-size:13px;
-}
-td,th{
-border:1px solid #ddd;
-padding:9px;
-text-align:left;
-}
-th{
-background:#690708;
-color:white;
-}
-#status{color:#690708}
-a{color:#690708}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border:1px solid #ddd;padding:9px;text-align:left}
+th{background:#690708;color:white}
 canvas{max-width:100%;height:auto}
+a{color:#690708}
+#status{color:#690708;white-space:pre-wrap}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#f6f3f3;border-radius:10px;padding:15px}
+.stat strong{display:block;font-size:26px;color:#690708}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-
 <header>
 <img src="logo.webp" alt="HECTOR">
-<div>
-<h1>HECTOR ShiftPlan</h1>
-Smart PDF Import
-</div>
+<div><h1>HECTOR ShiftPlan</h1>Smart PDF Import</div>
 </header>
-
 <main>
-
 <section>
 <h2>Dienstplan importieren</h2>
-<p>PDF-Datei auswählen und analysieren.</p>
+<input id="pdfFile" type="file" accept=".pdf,application/pdf">
+<button id="analyse" disabled>PDF analysieren</button>
+<button id="reset">Zurücksetzen</button>
+<p id="status" role="status">PDF-Modul wird geladen...</p>
+<small>Lokale Vorschau. Keine Datenbankänderung.</small>
+</section>
 
-<input id="pdfFile"
-type="file"
-accept=".pdf,application/pdf">
+<section id="dashboard" hidden>
+<h2>Importübersicht</h2>
+<p id="period"></p>
+<div class="stats">
+<div class="stat">Dienste<strong id="total">0</strong></div>
+<div class="stat">Stunden<strong id="hours">0</strong></div>
+<div class="stat">Tagdienste<strong id="days">0</strong></div>
+<div class="stat">Nachtdienste<strong id="nights">0</strong></div>
+</div>
+<p id="contractors"></p>
+<p id="warnings"></p>
+</section>
 
-<button id="analyse" disabled>
-PDF analysieren
-</button>
-
-<button id="reset">
-Zurücksetzen
-</button>
-
-<p id="status" role="status">
-PDF-Modul wird geladen...
-</p>
-
-<p id="summary"></p>
-
-<small>
-Lokaler Test – keine Veröffentlichung
-und keine Datenbankänderung.
-</small>
+<section id="schedule" hidden>
+<h2>Erkannte Dienste</h2>
+<label>Name suchen</label>
+<input id="search" placeholder="Mitarbeitername">
+<label>Einsatzort</label>
+<select id="siteFilter">
+<option value="">Alle Einsatzorte</option>
+</select>
+<p id="filtered"></p>
+<div class="scroll">
+<table>
+<thead><tr>
+<th>Datum</th>
+<th>Name</th>
+<th>Einsatzort</th>
+<th>Dienst</th>
+<th>Arbeitszeit</th>
+<th>Std.</th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
 </section>
 
 <section>
@@ -124,128 +89,316 @@ und keine Datenbankänderung.
 </section>
 
 <section>
-<h2>Erkannte Textzeilen</h2>
-<pre id="result"></pre>
+<details>
+<summary>Technische Textanalyse</summary>
+<pre id="raw"></pre>
+</details>
 </section>
-
-<section>
-<h2>Positionsanalyse</h2>
-<div class="scroll">
-<table>
-<thead>
-<tr>
-<th>Seite</th>
-<th>Text</th>
-<th>X</th>
-<th>Y</th>
-</tr>
-</thead>
-<tbody id="positions"></tbody>
-</table>
-</div>
-</section>
-
-<a href="index.html">
-Zurück zum Dienstplan
-</a>
-
+<a href="index.html">Zurück zum Dienstplan</a>
 </main>
 
 <script type="module">
+const $=id=>document.getElementById(id);
+let pdfjs,busy=false,records=[];
 
-const $ = id => document.getElementById(id);
-let pdfjs;
-let busy = false;
-
-try {
-pdfjs = await import(
-'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'
-);
-
-pdfjs.GlobalWorkerOptions.workerSrc =
-'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
-
-$('status').textContent =
-'Bereit. Bitte PDF auswählen.';
-
-$('analyse').disabled = false;
-
-} catch(error) {
-$('status').textContent =
-'PDF-Modul konnte nicht geladen werden: '
-+ error.message;
-}
-
-function clearResults(){
-$('preview').replaceChildren();
-$('positions').replaceChildren();
-$('result').textContent = '';
-$('summary').textContent = '';
-}
-
-$('reset').onclick = () => {
-if(busy) return;
-$('pdfFile').value = '';
-clearResults();
-$('status').textContent =
-'Bitte PDF auswählen.';
+const locations={
+Rottenbuch:2,
+Weilheim:2,
+Penzberg:3,
+Antdorf:2,
+Eglfing:2
 };
 
-$('analyse').onclick = async () => {
+const months=[
+'Januar','Februar','März','April','Mai','Juni',
+'Juli','August','September','Oktober','November','Dezember'
+];
 
-if(busy || !pdfjs) return;
+const weekdays=[
+'Sonntag','Montag','Dienstag','Mittwoch',
+'Donnerstag','Freitag','Samstag'
+];
 
-const file = $('pdfFile').files[0];
+const pad=n=>String(n).padStart(2,'0');
+const dateText=d=>d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate());
+const normalize=s=>s.toLowerCase().replace(/[-_]/g,' ').replace(/\s+/g,' ').trim();
 
+function groupLines(items){
+const lines=[];
+for(const i of [...items].sort((a,b)=>b.y-a.y)){
+let line=lines.find(l=>Math.abs(l.y-i.y)<2.5);
+if(!line){
+line={y:i.y,items:[]};
+lines.push(line);
+}
+line.items.push(i);
+}
+for(const l of lines)l.items.sort((a,b)=>a.x-b.x);
+return lines.sort((a,b)=>b.y-a.y);
+}
+
+function parseTime(s){
+const m=s.match(/(\d{1,2})\s*:\s*(\d{2})\s*[-–—]\s*(\d{1,2})\s*:\s*(\d{2})/);
+if(!m)return null;
+const a=Number(m[1]),b=Number(m[2]),c=Number(m[3]),d=Number(m[4]);
+if(a>23||c>23||b>59||d>59)throw Error('Ungültige Uhrzeit');
+const start=a*60+b,end=c*60+d;
+if(start===end)throw Error('Mehrdeutige Arbeitszeit');
+return {
+start:pad(a)+':'+pad(b),
+end:pad(c)+':'+pad(d),
+overnight:end<start,
+hours:((end-start+1440)%1440)/60
+};
+}
+
+function parsePage(items){
+const lines=groupLines(items);
+const header=lines.find(l=>l.items.some(i=>/^Datum$/i.test(i.text)));
+if(!header)throw Error('Datumskopf fehlt.');
+
+const dates=header.items.filter(i=>/^\d{1,2}$/.test(i.text));
+if(dates.length!==7)throw Error('Sieben Datumsspalten erforderlich.');
+
+const top=items.filter(i=>i.y>header.y);
+const monthItems=top.filter(i=>months.some(m=>m.toLowerCase()===i.text.toLowerCase()));
+const yearItems=top.filter(i=>/^20\d{2}$/.test(i.text));
+if(monthItems.length!==1||yearItems.length!==1)
+throw Error('Monat oder Jahr nicht eindeutig.');
+
+const month=months.findIndex(m=>m.toLowerCase()===monthItems[0].text.toLowerCase());
+const year=Number(yearItems[0].text);
+const first=Number(dates[0].text);
+const start=new Date(Date.UTC(year,month,first));
+
+if(start.getUTCMonth()!==month||start.getUTCDate()!==first)
+throw Error('Ungültiges Startdatum.');
+
+const calendar=dates.map((v,i)=>{
+const d=new Date(start);
+d.setUTCDate(d.getUTCDate()+i);
+if(d.getUTCDate()!==Number(v.text))
+throw Error('Datumsfolge nicht eindeutig.');
+return d;
+});
+
+const centers=dates.map(i=>i.x+i.w/2);
+const spacing=(centers[6]-centers[0])/6;
+if(spacing<=0)throw Error('Spalten nicht erkannt.');
+
+const left=centers[0]-spacing/2;
+
+function column(i){
+const center=i.x+i.w/2;
+const n=Math.round((center-centers[0])/spacing);
+return n>=0&&n<7&&Math.abs(center-centers[n])<spacing/2?n:-1;
+}
+
+const weekdayLine=lines.find(l=>l.items.some(i=>/^Tag$/i.test(i.text)));
+if(!weekdayLine)throw Error('Wochentage fehlen.');
+
+for(let j=0;j<7;j++){
+const day=weekdayLine.items.find(i=>column(i)===j);
+if(!day||day.text!==weekdays[calendar[j].getUTCDay()])
+throw Error('Datum und Wochentag stimmen nicht überein.');
+}
+
+const sites=items.filter(i=>i.x<left&&Object.keys(locations).includes(i.text))
+.sort((a,b)=>b.y-a.y);
+
+if(sites.length!==5||new Set(sites.map(i=>i.text)).size!==5)
+throw Error('Einsatzorte nicht eindeutig erkannt.');
+
+const result=[];
+
+for(let s=0;s<sites.length;s++){
+const site=sites[s];
+const bottom=sites[s+1]?.y??-Infinity;
+const block=items.filter(i=>i.y<site.y-2.5&&i.y>bottom+2.5);
+
+const timeLabels=groupLines(block.filter(i=>i.x+i.w/2<left))
+.map(l=>({y:l.y,time:parseTime(l.items.map(i=>i.text).join(' '))}))
+.filter(l=>l.time);
+
+if(timeLabels.length!==2)
+throw Error(site.text+': Arbeitszeiten nicht eindeutig.');
+
+const nameLines=groupLines(block.filter(i=>column(i)>=0));
+const n=locations[site.text];
+
+if(nameLines.length!==n*2)
+throw Error(site.text+': Unerwartete Anzahl Dienstzeilen: '+nameLines.length);
+
+for(let r=0;r<nameLines.length;r++){
+const line=nameLines[r];
+const type=r<n?'Tagdienst':'Nachtdienst';
+const time=timeLabels[r<n?0:1].time;
+const cells=Array.from({length:7},()=>[]);
+
+for(const i of line.items){
+const c=column(i);
+if(c>=0)cells[c].push(i.text);
+}
+
+for(let c=0;c<7;c++){
+if(cells[c].length!==1)
+throw Error(site.text+': Mehrdeutige oder leere Zelle, Zeile '+(r+1)+', Spalte '+(c+1));
+
+const name=cells[c][0];
+if(/^\d+$/.test(name)||parseTime(name)||weekdays.includes(name))
+throw Error(site.text+': Ungültiger Namenseintrag.');
+
+const d=calendar[c];
+const endDate=new Date(d);
+if(time.overnight)endDate.setUTCDate(endDate.getUTCDate()+1);
+
+result.push({
+name,
+site:site.text,
+date:dateText(d),
+endDate:dateText(endDate),
+type,
+start:time.start,
+end:time.end,
+hours:time.hours,
+contractor:normalize(name)==='m power'
+});
+}
+}
+}
+return result;
+}
+
+function render(){
+const query=normalize($('search').value);
+const site=$('siteFilter').value;
+const filtered=records.filter(r=>
+normalize(r.name).includes(query)&&(!site||r.site===site)
+);
+
+$('rows').replaceChildren();
+
+for(const r of filtered){
+const tr=document.createElement('tr');
+for(const v of [
+r.date,r.name,r.site,r.type,
+r.start+' – '+r.end+(r.date!==r.endDate?' (+1 Tag)':''),
+r.hours
+]){
+const td=document.createElement('td');
+td.textContent=v;
+tr.append(td);
+}
+$('rows').append(tr);
+}
+
+$('filtered').textContent=filtered.length+' Dienste · '+
+filtered.reduce((sum,r)=>sum+r.hours,0).toFixed(2)+' Stunden';
+}
+
+function showRecords(){
+$('total').textContent=records.length;
+$('hours').textContent=records.reduce((s,r)=>s+r.hours,0).toFixed(2);
+$('days').textContent=records.filter(r=>r.type==='Tagdienst').length;
+$('nights').textContent=records.filter(r=>r.type==='Nachtdienst').length;
+
+const contractors=records.filter(r=>r.contractor);
+$('contractors').textContent='M-Power: '+contractors.length+
+' Dienste · '+contractors.reduce((s,r)=>s+r.hours,0)+' Stunden';
+
+const dates=records.map(r=>r.date).sort();
+$('period').textContent=dates[0]+' – '+dates[dates.length-1];
+
+let conflicts=0;
+const seen=new Set();
+
+for(const r of records){
+if(r.contractor)continue;
+const key=normalize(r.name)+'|'+r.date+'|'+r.type;
+if(seen.has(key))conflicts++;
+seen.add(key);
+}
+
+$('warnings').textContent=conflicts+
+' wiederholte Namenseinträge zur Prüfung. Keine automatische Personenzuordnung.';
+
+$('dashboard').hidden=false;
+$('schedule').hidden=false;
+render();
+}
+
+function clear(){
+records=[];
+$('rows').replaceChildren();
+$('preview').replaceChildren();
+$('raw').textContent='';
+$('dashboard').hidden=true;
+$('schedule').hidden=true;
+$('search').value='';
+$('siteFilter').value='';
+}
+
+for(const site of Object.keys(locations)){
+const o=document.createElement('option');
+o.value=site;
+o.textContent=site;
+$('siteFilter').append(o);
+}
+
+$('search').oninput=render;
+$('siteFilter').onchange=render;
+
+$('reset').onclick=()=>{
+if(busy)return;
+clear();
+$('pdfFile').value='';
+$('status').textContent='Bitte PDF auswählen.';
+};
+
+try{
+pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+$('status').textContent='Bereit. Bitte PDF auswählen.';
+$('analyse').disabled=false;
+}catch(e){
+$('status').textContent='PDF-Modul konnte nicht geladen werden: '+e.message;
+}
+
+$('analyse').onclick=async()=>{
+if(busy||!pdfjs)return;
+const file=$('pdfFile').files[0];
 if(!file){
-$('status').textContent =
-'Bitte zuerst eine PDF-Datei auswählen.';
+$('status').textContent='Bitte PDF auswählen.';
+return;
+}
+if(file.size>10*1024*1024){
+$('status').textContent='Maximal 10 MB.';
 return;
 }
 
-if(file.size > 10 * 1024 * 1024){
-$('status').textContent =
-'Datei ist größer als 10 MB.';
-return;
-}
-
-busy = true;
-$('analyse').disabled = true;
-$('reset').disabled = true;
-$('pdfFile').disabled = true;
-
-clearResults();
+busy=true;
+$('analyse').disabled=true;
+$('reset').disabled=true;
+$('pdfFile').disabled=true;
+clear();
 
 let pdf;
 
-try {
-
-$('status').textContent =
-'PDF wird analysiert...';
-
-const buffer = await file.arrayBuffer();
-
-pdf = await pdfjs.getDocument({
-data: new Uint8Array(buffer),
-isEvalSupported: false
+try{
+$('status').textContent='PDF wird analysiert...';
+pdf=await pdfjs.getDocument({
+data:new Uint8Array(await file.arrayBuffer()),
+isEvalSupported:false
 }).promise;
 
-if(pdf.numPages > 20){
-throw new Error('Maximal 20 Seiten.');
-}
+if(pdf.numPages!==1)
+throw Error('Dieser Test unterstützt einseitige Wochenpläne.');
 
-let allLines = [];
-let count = 0;
-
-for(let p=1;p<=pdf.numPages;p++){
-
-const page = await pdf.getPage(p);
-const viewport = page.getViewport({scale:1.4});
-
-const canvas = document.createElement('canvas');
-canvas.width = Math.ceil(viewport.width);
-canvas.height = Math.ceil(viewport.height);
-
+const page=await pdf.getPage(1);
+const viewport=page.getViewport({scale:1.4});
+const canvas=document.createElement('canvas');
+canvas.width=Math.ceil(viewport.width);
+canvas.height=Math.ceil(viewport.height);
 $('preview').append(canvas);
 
 await page.render({
@@ -253,95 +406,43 @@ canvasContext:canvas.getContext('2d'),
 viewport
 }).promise;
 
-const content = await page.getTextContent();
+const content=await page.getTextContent();
 
-const items = content.items
-.filter(i=>i.str && i.str.trim())
+const items=content.items
+.filter(i=>i.str&&i.str.trim())
 .map(i=>({
 text:i.str.trim(),
 x:i.transform[4],
-y:i.transform[5]
+y:i.transform[5],
+w:i.width
 }));
 
-items.sort((a,b)=>b.y-a.y);
+$('raw').textContent=groupLines(items)
+.map(l=>l.items.map(i=>i.text).join(' | '))
+.join('\n');
 
-const lines = [];
+records=parsePage(items);
 
-for(const i of items){
+if(records.length!==154)
+throw Error('Unerwartete Anzahl Dienste: '+records.length);
 
-let line = lines.find(
-l=>Math.abs(l.y-i.y)<2.5
-);
+showRecords();
 
-if(!line){
-line={y:i.y,items:[]};
-lines.push(line);
-}
+$('status').textContent='Analyse abgeschlossen. Bitte alle Dienste prüfen.';
 
-line.items.push(i);
-
-const tr = document.createElement('tr');
-
-for(const value of [
-p,i.text,i.x.toFixed(2),i.y.toFixed(2)
-]){
-const td=document.createElement('td');
-td.textContent=String(value);
-tr.append(td);
-}
-
-$('positions').append(tr);
-count++;
-
-}
-
-lines.sort((a,b)=>b.y-a.y);
-
-allLines.push('SEITE '+p);
-
-for(const line of lines){
-
-line.items.sort((a,b)=>a.x-b.x);
-
-allLines.push(
-line.items.map(i=>i.text).join(' | ')
-);
-
-}
-
-}
-
-$('result').textContent =
-allLines.join('\n');
-
-$('summary').textContent =
-pdf.numPages+' Seite(n) · '
-+count+' Textobjekte erkannt';
-
-$('status').textContent = count
-? 'Analyse abgeschlossen.'
-: 'Kein Text erkannt. OCR erforderlich.';
-
-}catch(error){
-
-$('status').textContent =
-'Fehler: '+error.message;
-
+}catch(e){
+records=[];
+$('dashboard').hidden=true;
+$('schedule').hidden=true;
+$('status').textContent='Prüfung erforderlich: '+e.message;
 }finally{
-
-if(pdf){
-try{await pdf.destroy()}catch{}
-}
-
+if(pdf){try{await pdf.destroy()}catch{}}
 busy=false;
 $('analyse').disabled=false;
 $('reset').disabled=false;
 $('pdfFile').disabled=false;
-
 }
-
 };
-
 </script>
 </body>
 </html>
