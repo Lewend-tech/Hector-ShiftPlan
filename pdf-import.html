@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+<title>HECTOR Smart PDF Import</title>
+<meta name="theme-color" content="#690708">
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#f6f3f3;
+color:#251b1b;
+font:16px system-ui;
+}
+header{
+background:#690708;
+color:white;
+padding:20px;
+display:flex;
+align-items:center;
+gap:15px;
+}
+header img{width:60px}
+h1{font-size:22px;margin:0}
+main{
+max-width:1100px;
+margin:auto;
+padding:16px;
+}
+section{
+background:white;
+border:1px solid #e5dada;
+border-radius:14px;
+padding:20px;
+margin-bottom:16px;
+}
+button{
+background:#690708;
+color:white;
+border:0;
+border-radius:9px;
+padding:14px;
+font:inherit;
+cursor:pointer;
+margin:8px 0;
+}
+button:disabled{opacity:.5}
+input{
+width:100%;
+padding:15px;
+border:2px dashed #690708;
+border-radius:10px;
+}
+pre{
+white-space:pre-wrap;
+overflow-wrap:anywhere;
+font-size:13px;
+}
+.scroll{overflow:auto}
+table{
+border-collapse:collapse;
+width:100%;
+font-size:13px;
+}
+td,th{
+border:1px solid #ddd;
+padding:9px;
+text-align:left;
+}
+th{
+background:#690708;
+color:white;
+}
+#status{color:#690708}
+a{color:#690708}
+canvas{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+
+<header>
+<img src="logo.webp" alt="HECTOR">
+<div>
+<h1>HECTOR ShiftPlan</h1>
+Smart PDF Import
+</div>
+</header>
+
+<main>
+
+<section>
+<h2>Dienstplan importieren</h2>
+<p>PDF-Datei auswählen und analysieren.</p>
+
+<input id="pdfFile"
+type="file"
+accept=".pdf,application/pdf">
+
+<button id="analyse" disabled>
+PDF analysieren
+</button>
+
+<button id="reset">
+Zurücksetzen
+</button>
+
+<p id="status" role="status">
+PDF-Modul wird geladen...
+</p>
+
+<p id="summary"></p>
+
+<small>
+Lokaler Test – keine Veröffentlichung
+und keine Datenbankänderung.
+</small>
+</section>
+
+<section>
+<h2>PDF-Vorschau</h2>
+<div id="preview"></div>
+</section>
+
+<section>
+<h2>Erkannte Textzeilen</h2>
+<pre id="result"></pre>
+</section>
+
+<section>
+<h2>Positionsanalyse</h2>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th>Seite</th>
+<th>Text</th>
+<th>X</th>
+<th>Y</th>
+</tr>
+</thead>
+<tbody id="positions"></tbody>
+</table>
+</div>
+</section>
+
+<a href="index.html">
+Zurück zum Dienstplan
+</a>
+
+</main>
+
+<script type="module">
+
+const $ = id => document.getElementById(id);
+let pdfjs;
+let busy = false;
+
+try {
+pdfjs = await import(
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'
+);
+
+pdfjs.GlobalWorkerOptions.workerSrc =
+'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+$('status').textContent =
+'Bereit. Bitte PDF auswählen.';
+
+$('analyse').disabled = false;
+
+} catch(error) {
+$('status').textContent =
+'PDF-Modul konnte nicht geladen werden: '
++ error.message;
+}
+
+function clearResults(){
+$('preview').replaceChildren();
+$('positions').replaceChildren();
+$('result').textContent = '';
+$('summary').textContent = '';
+}
+
+$('reset').onclick = () => {
+if(busy) return;
+$('pdfFile').value = '';
+clearResults();
+$('status').textContent =
+'Bitte PDF auswählen.';
+};
+
+$('analyse').onclick = async () => {
+
+if(busy || !pdfjs) return;
+
+const file = $('pdfFile').files[0];
+
+if(!file){
+$('status').textContent =
+'Bitte zuerst eine PDF-Datei auswählen.';
+return;
+}
+
+if(file.size > 10 * 1024 * 1024){
+$('status').textContent =
+'Datei ist größer als 10 MB.';
+return;
+}
+
+busy = true;
+$('analyse').disabled = true;
+$('reset').disabled = true;
+$('pdfFile').disabled = true;
+
+clearResults();
+
+let pdf;
+
+try {
+
+$('status').textContent =
+'PDF wird analysiert...';
+
+const buffer = await file.arrayBuffer();
+
+pdf = await pdfjs.getDocument({
+data: new Uint8Array(buffer),
+isEvalSupported: false
+}).promise;
+
+if(pdf.numPages > 20){
+throw new Error('Maximal 20 Seiten.');
+}
+
+let allLines = [];
+let count = 0;
+
+for(let p=1;p<=pdf.numPages;p++){
+
+const page = await pdf.getPage(p);
+const viewport = page.getViewport({scale:1.4});
+
+const canvas = document.createElement('canvas');
+canvas.width = Math.ceil(viewport.width);
+canvas.height = Math.ceil(viewport.height);
+
+$('preview').append(canvas);
+
+await page.render({
+canvasContext:canvas.getContext('2d'),
+viewport
+}).promise;
+
+const content = await page.getTextContent();
+
+const items = content.items
+.filter(i=>i.str && i.str.trim())
+.map(i=>({
+text:i.str.trim(),
+x:i.transform[4],
+y:i.transform[5]
+}));
+
+items.sort((a,b)=>b.y-a.y);
+
+const lines = [];
+
+for(const i of items){
+
+let line = lines.find(
+l=>Math.abs(l.y-i.y)<2.5
+);
+
+if(!line){
+line={y:i.y,items:[]};
+lines.push(line);
+}
+
+line.items.push(i);
+
+const tr = document.createElement('tr');
+
+for(const value of [
+p,i.text,i.x.toFixed(2),i.y.toFixed(2)
+]){
+const td=document.createElement('td');
+td.textContent=String(value);
+tr.append(td);
+}
+
+$('positions').append(tr);
+count++;
+
+}
+
+lines.sort((a,b)=>b.y-a.y);
+
+allLines.push('SEITE '+p);
+
+for(const line of lines){
+
+line.items.sort((a,b)=>a.x-b.x);
+
+allLines.push(
+line.items.map(i=>i.text).join(' | ')
+);
+
+}
+
+}
+
+$('result').textContent =
+allLines.join('\n');
+
+$('summary').textContent =
+pdf.numPages+' Seite(n) · '
++count+' Textobjekte erkannt';
+
+$('status').textContent = count
+? 'Analyse abgeschlossen.'
+: 'Kein Text erkannt. OCR erforderlich.';
+
+}catch(error){
+
+$('status').textContent =
+'Fehler: '+error.message;
+
+}finally{
+
+if(pdf){
+try{await pdf.destroy()}catch{}
+}
+
+busy=false;
+$('analyse').disabled=false;
+$('reset').disabled=false;
+$('pdfFile').disabled=false;
+
+}
+
+};
+
+</script>
+</body>
+</html>
