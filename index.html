@@ -1,7 +1,314 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hector ShiftPlan</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#690708"><style>*{box-sizing:border-box}body{margin:0;background:#f6f3f3;color:#251b1b;font:16px system-ui}header{background:#690708;color:white;padding:18px;display:flex;align-items:center;gap:15px}header img{width:55px}main{max-width:1000px;margin:auto;padding:20px}section{background:white;border:1px solid #e5dada;border-radius:14px;padding:20px;margin-bottom:16px}h1,h2{margin:0 0 15px}header h1{margin:0;font-size:23px}input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #cbbaba;max-width:100%}input,select{width:100%;margin:5px 0 12px}button{background:#690708;color:white;cursor:pointer;margin:4px}label{display:block;font-weight:600}small{color:#655}article{border-top:1px solid #ddd;padding:12px 0;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap}#status{white-space:pre-wrap;color:#690708} [hidden]{display:none!important}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}</style><header><img src="logo.webp" alt="HECTOR Sicherheit"><div><h1>Hector ShiftPlan</h1>Dienstplanung</div></header><main><p id="status" role="status"></p><section id="login"><h2>Anmelden</h2><form id="loginForm"><label>E-Mail<input name="email" type="email" required autocomplete="username"></label><label>Passwort<input name="password" type="password" required autocomplete="current-password"></label><button>Anmelden</button></form></section><div id="app" hidden><section><strong id="role"></strong><button id="logout">Abmelden</button><nav><button data-view="plan">Dienstplan</button><button data-view="people" class="admin">Mitarbeiter</button><button data-view="sites" class="admin">Einsatzorte</button></nav></section><section id="plan"><h2>Dienstplan</h2><label>Zeitraum<select id="period"><option value="month">Monat</option><option value="week">Woche (7 Tage)</option><option value="day">Tag</option></select></label><input id="date" type="date"><form id="shiftForm" class="admin"><h3>Schicht anlegen / bearbeiten</h3><div class="fields"><label>Mitarbeiter<select name="employee_id" required></select></label><label>Einsatzort<select name="workplace_id" required></select></label><label>Schicht<select name="shift_type"><option value="Day">Tagdienst</option><option value="Night">Nachtdienst</option></select></label><label>Beginn<input name="start" type="datetime-local" required></label><label>Ende<input name="end" type="datetime-local" required></label></div><label>Notiz<input name="notes"></label><button>Speichern</button><button type="button" id="cancelEdit">Abbrechen</button></form><div id="shiftList"></div></section><section id="people" hidden><h2>Mitarbeiter</h2><form id="employeeForm"><label>Name<input name="full_name" required></label><label>E-Mail<input name="email" type="email" required></label><button>Speichern</button></form><small>Benutzerkonto und Zuordnung zur Auth-ID erfolgen separat in Supabase.</small><div id="employeeList"></div></section><section id="sites" hidden><h2>Einsatzorte</h2><form id="siteForm"><label>Name<input name="name" required></label><label>Adresse<input name="address"></label><button>Speichern</button></form><div id="siteList"></div></section></div></main><script type="module">
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-const db=createClient('https://bctprgqpdnnpcpurvdiq.supabase.co','sb_publishable_MV_tAqscyOlLaoQTeBED3w_fgIb1zQw');const $=id=>document.getElementById(id);let admin=false,employees=[],sites=[],edit=null;const msg=t=>$('status').textContent=t;const local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);$('date').value=local(new Date()).slice(0,10);const check=r=>{if(r.error)throw r.error;return r.data};const run=fn=>async e=>{e?.preventDefault();try{msg('');await fn(e)}catch(err){msg(err.message||String(err))}};function item(parent,text,actions=[]){const a=document.createElement('article');const p=document.createElement('div');p.textContent=text;a.append(p);for(const [label,fn] of actions){const b=document.createElement('button');b.textContent=label;b.onclick=run(fn);a.append(b)}parent.append(a)}function options(el,arr,key){el.replaceChildren();for(const x of arr){const o=document.createElement('option');o.value=x.id;o.textContent=x[key];el.append(o)}}async function refresh(){employees=check(await db.from('employees').select('*').order('full_name'));sites=check(await db.from('workplaces').select('*').order('name'));options($('shiftForm').elements.employee_id,employees.filter(x=>x.active),'full_name');options($('shiftForm').elements.workplace_id,sites,'name');$('employeeList').replaceChildren();$('siteList').replaceChildren();if(admin){for(const x of employees)item($('employeeList'),`${x.full_name} · ${x.email} · ${x.active?'Aktiv':'Inaktiv'}`,[['Bearbeiten',()=>{const f=$('employeeForm');f.dataset.id=x.id;f.elements.full_name.value=x.full_name;f.elements.email.value=x.email}], [x.active?'Deaktivieren':'Aktivieren',async()=>{check(await db.from('employees').update({active:!x.active}).eq('id',x.id));await refresh()}]]);for(const x of sites)item($('siteList'),`${x.name} · ${x.address||''}`,[['Bearbeiten',()=>{const f=$('siteForm');f.dataset.id=x.id;f.elements.name.value=x.name;f.elements.address.value=x.address||''}]]);}await shifts()}
-async function shifts(){let start=new Date($('date').value+'T12:00:00'),end=new Date(start);if($('period').value==='month'){start.setDate(1);end=new Date(start);end.setMonth(end.getMonth()+1)}else end.setDate(end.getDate()+($('period').value==='week'?7:1));const rows=check(await db.from('shifts').select('*').gte('shift_date',local(start).slice(0,10)).lt('shift_date',local(end).slice(0,10)).order('starts_at'));$('shiftList').replaceChildren();if(!rows.length)item($('shiftList'),'Keine Schichten in diesem Zeitraum.');for(const x of rows)item($('shiftList'),`${employees.find(y=>y.id===x.employee_id)?.full_name||''} · ${sites.find(y=>y.id===x.workplace_id)?.name||''} · ${x.shift_type==='Day'?'Tagdienst':'Nachtdienst'} · ${new Date(x.starts_at).toLocaleString('de-DE')} – ${new Date(x.ends_at).toLocaleString('de-DE')} ${x.notes||''}`,admin?[['Bearbeiten',()=>{edit=x.id;const f=$('shiftForm').elements;for(const k of ['employee_id','workplace_id','shift_type','notes'])f[k].value=x[k]||'';f.start.value=local(new Date(x.starts_at));f.end.value=local(new Date(x.ends_at))}],['Löschen',async()=>{if(confirm('Schicht löschen?')){check(await db.from('shifts').delete().eq('id',x.id));await shifts()}}]]:[])}
-async function boot(){const s=check(await db.auth.getSession());$('login').hidden=!!s.session;$('app').hidden=!s.session;if(!s.session)return;admin=check(await db.rpc('is_admin'));$('role').textContent=admin?'Administration':'Mitarbeiter';document.querySelectorAll('.admin').forEach(x=>x.hidden=!admin);for(const k of ['people','sites'])$(k).hidden=true;$('plan').hidden=false;await refresh()}
-$('loginForm').onsubmit=run(async e=>{const f=new FormData(e.target);check(await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')}));e.target.reset();await boot()});$('logout').onclick=run(async()=>{check(await db.auth.signOut());employees=[];sites=[];for(const k of ['shiftList','employeeList','siteList'])$(k).replaceChildren();await boot()});document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(!admin&&b.dataset.view!=='plan')return;for(const k of ['plan','people','sites'])$(k).hidden=k!==b.dataset.view});$('date').onchange=$('period').onchange=run(shifts);$('cancelEdit').onclick=()=>{edit=null;$('shiftForm').reset()};$('shiftForm').onsubmit=run(async e=>{const f=Object.fromEntries(new FormData(e.target));const start=new Date(f.start),end=new Date(f.end);if(end<=start)throw Error('Ende muss nach Beginn liegen.');const data={employee_id:f.employee_id,workplace_id:f.workplace_id,shift_type:f.shift_type,notes:f.notes,shift_date:f.start.slice(0,10),starts_at:start.toISOString(),ends_at:end.toISOString()};check(await(edit?db.from('shifts').update(data).eq('id',edit):db.from('shifts').insert(data)));edit=null;e.target.reset();await shifts()});for(const [id,table] of [['employeeForm','employees'],['siteForm','workplaces']])$(id).onsubmit=run(async e=>{const f=e.target,data=Object.fromEntries(new FormData(f));check(await(f.dataset.id?db.from(table).update(data).eq('id',f.dataset.id):db.from(table).insert(data)));delete f.dataset.id;f.reset();await refresh()});run(boot)();
-</script></html>
+ 
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#690708">
+<title>HECTOR ShiftPlan</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3f3;color:#251b1b;font:16px system-ui}
+header{background:#690708;color:white;padding:18px;display:flex;align-items:center;gap:14px}
+header img{width:60px}
+header strong{font-size:22px}
+main{max-width:1100px;margin:auto;padding:16px}
+section{background:white;border:1px solid #e5dada;border-radius:14px;padding:18px;margin:12px 0;min-width:0}
+input,select,textarea,button{font:inherit;padding:12px;border:1px solid #ccc;border-radius:9px;max-width:100%;margin:5px 0}
+input,select,textarea{width:100%;min-width:0;font-size:16px}
+textarea{min-height:100px}
+button{background:#690708;color:white;border:0;cursor:pointer;margin-right:5px}
+button:disabled{opacity:.5}
+nav{display:flex;flex-wrap:wrap;gap:5px}
+label{display:block}
+article{border-bottom:1px solid #ddd;padding:14px 0;overflow-wrap:anywhere}
+h2{margin-top:0}
+small{color:#655}
+#status{white-space:pre-wrap;color:#690708;overflow-wrap:anywhere}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.badge{display:inline-block;background:#f3e5e5;color:#690708;border-radius:6px;padding:5px 10px}
+</style>
+</head>
+<body>
+<header>
+<img src="logo.webp" alt="HECTOR">
+<div><strong>HECTOR ShiftPlan</strong><br>Sicherheit GmbH · V1.0</div>
+</header>
+<main>
+<div id="status" role="status"></div>
+<div id="role"></div>
+<nav id="nav"></nav>
+<section id="view"></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module">
+const db=window.supabase.createClient(
+'https://bctprgqpdnnpcpurvdiq.supabase.co',
+'sb_publishable_MV_tAqscyOlLaoQTeBED3w_fgIb1zQw'
+);
+const V=document.querySelector('#view');
+const N=document.querySelector('#nav');
+const S=document.querySelector('#status');
+const R=document.querySelector('#role');
+let user,role,editShift=null,editEmployee=null,editPlace=null;
+let period='month';
+const berlin='Europe/Berlin';
+const day=d=>new Intl.DateTimeFormat('sv-SE',{timeZone:berlin,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+let selectedDate=day(new Date());
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const q=async p=>{const {data,error}=await p;if(error)throw Error(error.message);return data};
+const run=f=>async e=>{e?.preventDefault();S.textContent='';try{await f(e)}catch(x){S.textContent=x.message||String(x)}};
+const btn=(parent,t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=run(f);parent.append(b);return b};
+const title=t=>{V.innerHTML=`<h2>${esc(t)}</h2>`};
+const field=(n,t='text',v='',required=true)=>`<label>${esc(n)}<input name="${esc(n)}" type="${t}" value="${esc(v)}" ${required?'required':''}></label>`;
+const form=(html,fn,label='Speichern')=>{
+const f=document.createElement('form');
+f.innerHTML=html+`<button type="submit">${esc(label)}</button>`;
+f.onsubmit=run(async()=>{const b=f.querySelector('button');b.disabled=true;try{await fn(new FormData(f))}finally{b.disabled=false}});
+V.append(f);return f};
+const article=html=>{const a=document.createElement('article');a.innerHTML=html;V.append(a);return a};
+const opts=(a,label='full_name',selected='')=>a.map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(x[label])}</option>`).join('');
+const date=x=>new Date(x).toLocaleString('de-DE',{timeZone:berlin,dateStyle:'medium',timeStyle:'short'});
+const admin=()=>role==='owner'||role==='admin';
+const local=x=>new Intl.DateTimeFormat('sv-SE',{timeZone:berlin,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(x)).replace(' ','T');
+function berlinISO(value){
+const target=Date.parse(value+'Z');
+if(!Number.isFinite(target))throw Error('Ungültige Uhrzeit');
+const candidates=[1,2].map(h=>new Date(target-h*3600000)).filter(d=>local(d)===value);
+if(candidates.length!==1)throw Error('Mehrdeutige oder ungültige Uhrzeit bei Zeitumstellung.');
+return candidates[0].toISOString();
+}
+function empty(t){article(`<small>${esc(t)}</small>`)}
+async function boot(){
+user=(await q(db.auth.getSession()))?.session?.user;
+N.innerHTML='';R.textContent='';
+if(!user){
+title('Anmelden');
+form(field('E-Mail','email')+field('Passwort','password'),async f=>{
+await q(db.auth.signInWithPassword({email:f.get('E-Mail'),password:f.get('Passwort')}));
+await boot()
+},'Anmelden');
+btn(V,'Registrieren',register);
+return
+}
+role=await q(db.rpc('get_my_role'));
+btn(N,'Abmelden',async()=>{
+await q(db.auth.signOut());
+editShift=editEmployee=editPlace=null;
+await boot()
+});
+if(!admin()&&role!=='employee'){
+title('Freischaltung');
+let s=await q(db.rpc('my_registration_status'));
+if(s==='not_registered')s=await q(db.rpc('register_employee'));
+V.append(document.createTextNode(s==='manual_link_required'?'Bitte Verwaltung kontaktieren.':'Ihr Konto wartet auf Freischaltung.'));
+btn(V,'Aktualisieren',boot);return
+}
+R.textContent=role==='owner'?'Geschäftsleitung':role==='admin'?'Administration':'Mitarbeiter';
+for(const [t,f] of [
+['Dienstplan',shifts],
+['Nachrichten',messages],
+['Benachrichtigungen',notifications],
+['Gehaltsabrechnungen',payroll],
+...(admin()?[['Mitarbeiter',employees],['Arbeitsorte',places],['PDF-Import',imports]]:[])
+])btn(N,t,f);
+await shifts()
+}
+function register(){
+title('Registrierung');
+form(field('Vorname')+field('Nachname')+field('E-Mail','email')+field('Passwort','password'),async f=>{
+if(String(f.get('Passwort')).length<8)throw Error('Mindestens 8 Zeichen erforderlich.');
+await q(db.auth.signUp({
+email:f.get('E-Mail'),
+password:f.get('Passwort'),
+options:{data:{full_name:f.get('Vorname')+' '+f.get('Nachname')},emailRedirectTo:location.origin+location.pathname}
+}));
+S.textContent='Bitte E-Mail bestätigen.';
+},'Registrieren');
+btn(V,'Zurück',boot)
+}
+async function employees(){
+if(!admin())return;
+title('Mitarbeiter');
+const a=await q(db.from('employees').select('*').order('full_name'));
+for(const r of a){
+const el=article(`<b>${esc(r.full_name)}</b><br>${esc(r.email)}<br><span class="badge">${r.active?'Aktiv':'Inaktiv / Ausstehend'}</span><br>`);
+btn(el,'Bearbeiten',async()=>{editEmployee=r;await employees()});
+if(r.user_id!==user.id)btn(el,r.active?'Deaktivieren':'Freischalten',async()=>{
+await q(db.from('employees').update({active:!r.active}).eq('id',r.id));
+await employees()
+})
+}
+if(editEmployee){
+const r=editEmployee;
+form(field('Name','text',r.full_name)+field('E-Mail','email',r.email),async f=>{
+await q(db.from('employees').update({full_name:f.get('Name'),email:f.get('E-Mail')}).eq('id',r.id));
+editEmployee=null;await employees()
+});
+btn(V,'Abbrechen',async()=>{editEmployee=null;await employees()})
+}
+}
+async function places(){
+if(!admin())return;
+title('Arbeitsorte');
+const a=await q(db.from('workplaces').select('*').order('name'));
+for(const r of a){
+const el=article(`<b>${esc(r.name)}</b><br>${esc(r.address||'')}`);
+btn(el,'Bearbeiten',async()=>{editPlace=r;await places()})
+}
+form(field('Name','text',editPlace?.name)+field('Adresse','text',editPlace?.address,false),async f=>{
+const data={name:f.get('Name'),address:f.get('Adresse')||null};
+await q(editPlace?db.from('workplaces').update(data).eq('id',editPlace.id):db.from('workplaces').insert(data));
+editPlace=null;await places()
+});
+if(editPlace)btn(V,'Abbrechen',async()=>{editPlace=null;await places()})
+}
+async function shifts(){
+title(admin()?'Dienstplan':'Mein Dienstplan');
+const filters=document.createElement('div');
+filters.innerHTML=`<label>Zeitraum<select id="period"><option value="day">Tag</option><option value="week">7 Tage</option><option value="month">Monat</option></select></label><label>Datum<input id="date" type="date" value="${esc(selectedDate)}"></label>`;
+V.append(filters);
+filters.querySelector('#period').value=period;
+filters.querySelector('#period').onchange=run(async e=>{period=e.target.value;await shifts()});
+filters.querySelector('#date').onchange=run(async e=>{if(e.target.value){selectedDate=e.target.value;await shifts()}});
+let start=new Date(selectedDate+'T00:00:00Z');
+if(period==='month')start.setUTCDate(1);
+let end=new Date(start);
+if(period==='month')end.setUTCMonth(end.getUTCMonth()+1);
+else end.setUTCDate(end.getUTCDate()+(period==='week'?7:1));
+const a=await q(db.from('shifts').select('*').gte('shift_date',start.toISOString().slice(0,10)).lt('shift_date',end.toISOString().slice(0,10)).order('starts_at'));
+const w=await q(db.from('workplaces').select('*'));
+const e=await q(db.from('employees').select('*'));
+if(!a.length)empty('Keine Schichten in diesem Zeitraum.');
+for(const r of a){
+const el=article(`<b>${esc(w.find(x=>x.id===r.workplace_id)?.name||'')}</b><br>${esc(e.find(x=>x.id===r.employee_id)?.full_name||'')}<br><span class="badge">${r.shift_type==='Day'?'Tagdienst':'Nachtdienst'}</span><br>${date(r.starts_at)} – ${date(r.ends_at)}<br>${esc(r.notes||'')}`);
+if(admin()){
+btn(el,'Bearbeiten',async()=>{editShift=r;await shifts()});
+btn(el,'Löschen',async()=>{if(confirm('Schicht wirklich löschen?')){await q(db.from('shifts').delete().eq('id',r.id));await shifts()}})
+}
+}
+if(admin()){
+const r=editShift;
+article(`<b>${r?'Schicht bearbeiten':'Neue Schicht'}</b>`);
+form(`<label>Mitarbeiter<select name="employee" required><option value="">Bitte auswählen</option>${opts(e.filter(x=>x.active||x.id===r?.employee_id),'full_name',r?.employee_id)}</select></label>
+<label>Arbeitsort<select name="place" required><option value="">Bitte auswählen</option>${opts(w,'name',r?.workplace_id)}</select></label>
+<label>Schicht<select name="type"><option value="Day">Tagdienst</option><option value="Night" ${r?.shift_type==='Night'?'selected':''}>Nachtdienst</option></select></label>`
++field('Beginn','datetime-local',r?local(r.starts_at):selectedDate+'T07:00')
++field('Ende','datetime-local',r?local(r.ends_at):selectedDate+'T19:00')
++field('Notiz','text',r?.notes,false),async f=>{
+const s=berlinISO(f.get('Beginn')),t=berlinISO(f.get('Ende'));
+if(t<=s)throw Error('Ende muss nach Beginn liegen.');
+const data={employee_id:f.get('employee'),workplace_id:f.get('place'),shift_type:f.get('type'),shift_date:f.get('Beginn').slice(0,10),starts_at:s,ends_at:t,notes:f.get('Notiz')||null};
+await q(r?db.from('shifts').update(data).eq('id',r.id):db.from('shifts').insert(data));
+editShift=null;await shifts()
+});
+if(r)btn(V,'Abbrechen',async()=>{editShift=null;await shifts()})
+}
+}
+async function messages(){
+title('Nachrichten');
+const a=await q(db.from('messages').select('*').order('created_at',{ascending:false}));
+if(!a.length)empty('Keine Nachrichten.');
+for(const r of a){
+const el=article(`<b>${esc(r.subject)}</b><p style="white-space:pre-wrap">${esc(r.body)}</p><small>${r.sender_id===user.id?'Gesendet':'Empfangen'} · ${date(r.created_at)}</small><br>`);
+if(r.recipient_id===user.id)btn(el,'Gelesen',async()=>{
+await q(db.from('message_reads').upsert({message_id:r.id,reader_id:user.id},{onConflict:'message_id,reader_id',ignoreDuplicates:true}));
+S.textContent='Als gelesen markiert.'
+});
+const files=await q(db.from('attachments').select('*').eq('message_id',r.id));
+for(const f of files)btn(el,f.file_name,()=>download('hector-attachments',f.file_path))
+}
+const recipients=await q(db.rpc('get_message_recipients'));
+if(recipients.length){
+form(`<label>Empfänger<select name="to" required><option value="">Bitte auswählen</option>${recipients.map(r=>`<option value="${esc(r.recipient_id)}">${esc(r.display_name)}</option>`).join('')}</select></label>`
++field('Betreff')+'<textarea name="body" required placeholder="Nachricht"></textarea><label>Anhang (optional)<input type="file" name="file" accept="application/pdf,image/jpeg,image/png"></label>',async f=>{
+const to=f.get('to');
+if(!recipients.some(r=>r.recipient_id===to))throw Error('Ungültiger Empfänger.');
+const file=f.get('file');
+if(file?.size)validateFile(file,['application/pdf','image/jpeg','image/png']);
+const id=crypto.randomUUID();
+await q(db.from('messages').insert({id,sender_id:user.id,recipient_id:to,subject:f.get('Betreff'),body:f.get('body')}));
+if(file?.size){
+try{
+const ext={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'}[file.type];
+const path=id+'/'+crypto.randomUUID()+'.'+ext;
+await q(db.storage.from('hector-attachments').upload(path,file));
+await q(db.from('attachments').insert({message_id:id,uploaded_by:user.id,file_name:file.name,file_path:path}))
+}catch(x){
+await messages();
+S.textContent='Nachricht gesendet, Anhang fehlgeschlagen: '+x.message;
+return
+}
+}
+await messages();S.textContent='Nachricht gesendet.'
+},'Senden')
+}else empty('Keine verfügbaren Empfänger.')
+}
+function validateFile(file,types){
+if(!file?.size)throw Error('Bitte Datei auswählen.');
+if(file.size>10*1024*1024)throw Error('Maximal 10 MB.');
+if(!types.includes(file.type))throw Error('Ungültiger Dateityp.')
+}
+async function download(bucket,path){
+const blob=await q(db.storage.from(bucket).download(path));
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;a.download=path.split('/').pop();
+document.body.append(a);a.click();a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+async function notifications(){
+title('Benachrichtigungen');
+const a=await q(db.from('notifications').select('*').order('created_at',{ascending:false}));
+if(!a.length)empty('Keine Benachrichtigungen.');
+for(const r of a){
+const el=article(`<b>${esc(r.title)}</b><p>${esc(r.body)}</p><small>${date(r.created_at)}</small><br>`);
+if(!r.is_read)btn(el,'Gelesen',async()=>{
+await q(db.from('notifications').update({is_read:true}).eq('id',r.id));await notifications()
+});
+else el.append(document.createTextNode('Gelesen'))
+}
+}
+async function payroll(){
+title('Gehaltsabrechnungen');
+const a=await q(db.from('payslips').select('*').order('payroll_year',{ascending:false}).order('payroll_month',{ascending:false}));
+let e=[];
+if(role==='owner')e=await q(db.from('employees').select('*').order('full_name'));
+if(!a.length)empty('Keine Gehaltsabrechnungen.');
+for(const r of a){
+const el=article(`<b>${esc(e.find(x=>x.id===r.employee_id)?.full_name||'')}</b>`);
+btn(el,`${r.payroll_month}/${r.payroll_year} · PDF`,()=>download('hector-payslips',r.file_path))
+}
+if(role==='owner'){
+form(`<label>Mitarbeiter<select name="employee" required><option value="">Bitte auswählen</option>${opts(e.filter(x=>x.active))}</select></label>`
++field('Monat','number',Number(day(new Date()).slice(5,7)))
++field('Jahr','number',day(new Date()).slice(0,4))
++'<label>PDF-Datei<input type="file" name="file" accept="application/pdf" required></label>',async f=>{
+const m=+f.get('Monat'),y=+f.get('Jahr');
+if(!Number.isInteger(m)||!Number.isInteger(y)||m<1||m>12||y<2000||y>2100)throw Error('Ungültiger Zeitraum.');
+const file=f.get('file');
+validateFile(file,['application/pdf']);
+const employee=f.get('employee');
+if(!e.some(x=>x.id===employee&&x.active))throw Error('Ungültiger Mitarbeiter.');
+const path=employee+'/'+crypto.randomUUID()+'.pdf';
+await q(db.storage.from('hector-payslips').upload(path,file));
+try{
+await q(db.from('payslips').insert({employee_id:employee,uploaded_by:user.id,payroll_month:m,payroll_year:y,file_path:path}))
+}catch(x){throw Error('PDF hochgeladen, Datenbankeintrag fehlgeschlagen. Verwaltung informieren: '+x.message)}
+await payroll();S.textContent='Gehaltsabrechnung gespeichert.'
+},'PDF hochladen')
+}
+}
+async function imports(){
+if(!admin())return;
+title('PDF-Import');
+empty('Automatische PDF-Erkennung noch nicht freigegeben.');
+const a=await q(db.from('imports').select('*').order('created_at',{ascending:false}));
+for(const r of a)article(`<b>${esc(r.file_name)}</b><br>${esc(r.status)}`);
+if(!a.length)empty('Keine vorhandenen Importe.')
+}
+run(boot)();
+</script>
+</body>
+</html>
