@@ -1,0 +1,73 @@
+workflows:
+  android-build:
+    name: Hector ShiftPlan Android
+    max_build_duration: 60
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: npm install
+
+      - name: Prepare web application
+        script: |
+          mkdir -p www
+          cp index.html www/
+          cp logo.webp www/
+          cp icon.png www/
+          cp manifest.json www/
+          cp pdf-import.html www/
+
+      - name: Create Android application
+        script: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Android APK
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+    artifacts:
+      - android/app/build/outputs/apk/debug/*.apk
+
+  ios-build:
+    name: Hector ShiftPlan iOS
+    max_build_duration: 60
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Install dependencies
+        script: npm install
+
+      - name: Prepare web application
+        script: |
+          mkdir -p www
+          cp index.html www/
+          cp logo.webp www/
+          cp icon.png www/
+          cp manifest.json www/
+          cp pdf-import.html www/
+
+      - name: Create iOS application
+        script: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build iOS application
+        script: |
+          cd ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+    artifacts:
+      - ios/App/build/Build/Products/Release-iphoneos/*.app
