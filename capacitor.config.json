@@ -1,5 +1,10 @@
+
 {
   "appId": "de.hector.shiftplan",
   "appName": "Hector Sicherheit GmbH",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://lewend-tech.github.io/Hector-ShiftPlan/",
+    "cleartext": false
+  }
 }
