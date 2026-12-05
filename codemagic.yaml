@@ -1,13 +1,16 @@
 workflows:
   android-build:
-    name: Hector ShiftPlan Android
+    name: Hector Sicherheit GmbH - Android
     max_build_duration: 60
     environment:
       node: 22
       java: 21
+
     scripts:
       - name: Install dependencies
-        script: npm install
+        script: |
+          npm install
+          npm install --no-save @capacitor/assets
 
       - name: Prepare web application
         script: |
@@ -20,8 +23,28 @@ workflows:
 
       - name: Create Android application
         script: |
-          npx cap add android
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
           npx cap sync android
+
+      - name: Generate official Android icon
+        script: |
+          mkdir -p assets
+          node -e "require('sharp')('icon.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).flatten({background:'#ffffff'}).png().toFile('assets/icon-only.png')"
+          npx capacitor-assets generate --android
+
+      - name: Set Android application name
+        script: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          path = 'android/app/src/main/res/values/strings.xml'
+          tree = ET.parse(path)
+          for item in tree.getroot().findall('string'):
+              if item.get('name') in ['app_name', 'title_activity_main']:
+                  item.text = 'Hector Sicherheit GmbH'
+          tree.write(path, encoding='utf-8', xml_declaration=True)
+          PY
 
       - name: Build Android APK
         script: |
@@ -33,15 +56,18 @@ workflows:
       - android/app/build/outputs/apk/debug/*.apk
 
   ios-build:
-    name: Hector ShiftPlan iOS
+    name: Hector Sicherheit GmbH - iOS
     max_build_duration: 60
     environment:
       node: 22
       xcode: latest
       cocoapods: default
+
     scripts:
       - name: Install dependencies
-        script: npm install
+        script: |
+          npm install
+          npm install --no-save @capacitor/assets
 
       - name: Prepare web application
         script: |
@@ -54,8 +80,25 @@ workflows:
 
       - name: Create iOS application
         script: |
-          npx cap add ios
+          if [ ! -d ios ]; then
+            npx cap add ios
+          fi
           npx cap sync ios
+
+      - name: Generate official iOS icon
+        script: |
+          mkdir -p assets
+          node -e "require('sharp')('icon.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).flatten({background:'#ffffff'}).png().toFile('assets/icon-only.png')"
+          npx capacitor-assets generate --ios
+
+      - name: Set iOS application name
+        script: |
+          /usr/libexec/PlistBuddy \
+            -c "Set :CFBundleDisplayName Hector Sicherheit GmbH" \
+            ios/App/App/Info.plist || \
+          /usr/libexec/PlistBuddy \
+            -c "Add :CFBundleDisplayName string Hector Sicherheit GmbH" \
+            ios/App/App/Info.plist
 
       - name: Build iOS application
         script: |
