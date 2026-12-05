@@ -5,6 +5,8 @@ workflows:
     environment:
       node: 22
       java: 21
+      groups:
+        - firebase
 
     scripts:
       - name: Install dependencies
@@ -20,12 +22,55 @@ workflows:
           cp icon.png www/
           cp manifest.json www/
           cp pdf-import.html www/
+          cp lohnabrechnung.html www/
+          cp version.json www/
 
       - name: Create Android application
         script: |
           if [ ! -d android ]; then
             npx cap add android
           fi
+
+      - name: Configure Firebase
+        script: |
+          python3 - <<'PY'
+          import os
+          import json
+          from pathlib import Path
+
+          raw = os.environ.get("GOOGLE_SERVICES_JSON", "")
+
+          if not raw.strip():
+              raise SystemExit("Firebase configuration missing.")
+
+          try:
+              config = json.loads(raw)
+          except json.JSONDecodeError:
+              raise SystemExit("Invalid Firebase JSON configuration.")
+
+          clients = config.get("client", [])
+
+          valid = any(
+              client.get("client_info", {})
+              .get("android_client_info", {})
+              .get("package_name") == "de.hector.shiftplan"
+              for client in clients
+          )
+
+          if not valid:
+              raise SystemExit("Firebase package name mismatch.")
+
+          if config.get("project_info", {}).get("project_id") != "hector-sicherheit-gmbh":
+              raise SystemExit("Firebase project mismatch.")
+
+          target = Path("android/app/google-services.json")
+          target.write_text(json.dumps(config), encoding="utf-8")
+
+          print("Firebase configuration validated successfully.")
+          PY
+
+      - name: Synchronize Android plugins
+        script: |
           npx cap sync android
 
       - name: Generate official Android icon
@@ -71,6 +116,7 @@ workflows:
             }
 
             const adaptive = path.join(base, 'mipmap-anydpi-v26');
+
             for (const name of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
               const file = path.join(adaptive, name);
               if (fs.existsSync(file)) fs.unlinkSync(file);
@@ -89,13 +135,22 @@ workflows:
         script: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
+
           path = 'android/app/src/main/res/values/strings.xml'
           tree = ET.parse(path)
+
           for item in tree.getroot().findall('string'):
               if item.get('name') in ['app_name', 'title_activity_main']:
                   item.text = 'Hector Sicherheit GmbH'
+
           tree.write(path, encoding='utf-8', xml_declaration=True)
           PY
+
+      - name: Verify Firebase integration
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:processDebugGoogleServices
 
       - name: Build Android APK
         script: |
@@ -128,6 +183,8 @@ workflows:
           cp icon.png www/
           cp manifest.json www/
           cp pdf-import.html www/
+          cp lohnabrechnung.html www/
+          cp version.json www/
 
       - name: Create iOS application
         script: |
