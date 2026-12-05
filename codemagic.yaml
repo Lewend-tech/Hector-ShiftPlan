@@ -10,7 +10,7 @@ workflows:
       - name: Install dependencies
         script: |
           npm install
-          npm install --no-save @capacitor/assets
+          npm install --no-save @capacitor/assets sharp
 
       - name: Prepare web application
         script: |
@@ -34,6 +34,57 @@ workflows:
           node -e "require('sharp')('icon.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).flatten({background:'#ffffff'}).png().toFile('assets/icon-only.png')"
           npx capacitor-assets generate --android
 
+      - name: Replace Android launcher icons
+        script: |
+          node <<'JS'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          const path = require('path');
+
+          async function run() {
+            const base = 'android/app/src/main/res';
+            const sizes = {
+              mdpi: 48,
+              hdpi: 72,
+              xhdpi: 96,
+              xxhdpi: 144,
+              xxxhdpi: 192
+            };
+
+            for (const [density, size] of Object.entries(sizes)) {
+              const dir = path.join(base, 'mipmap-' + density);
+              fs.mkdirSync(dir, {recursive: true});
+
+              for (const name of ['ic_launcher', 'ic_launcher_round']) {
+                await sharp('icon.png')
+                  .resize(size, size, {
+                    fit: 'contain',
+                    background: '#ffffff'
+                  })
+                  .flatten({background: '#ffffff'})
+                  .png()
+                  .toFile(path.join(dir, name + '.png'));
+
+                const webp = path.join(dir, name + '.webp');
+                if (fs.existsSync(webp)) fs.unlinkSync(webp);
+              }
+            }
+
+            const adaptive = path.join(base, 'mipmap-anydpi-v26');
+            for (const name of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+              const file = path.join(adaptive, name);
+              if (fs.existsSync(file)) fs.unlinkSync(file);
+            }
+
+            console.log('Official HECTOR launcher icons installed.');
+          }
+
+          run().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          JS
+
       - name: Set Android application name
         script: |
           python3 - <<'PY'
@@ -50,7 +101,7 @@ workflows:
         script: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew clean assembleDebug
 
     artifacts:
       - android/app/build/outputs/apk/debug/*.apk
@@ -67,7 +118,7 @@ workflows:
       - name: Install dependencies
         script: |
           npm install
-          npm install --no-save @capacitor/assets
+          npm install --no-save @capacitor/assets sharp
 
       - name: Prepare web application
         script: |
