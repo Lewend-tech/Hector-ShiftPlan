@@ -1,1 +1,21 @@
-{"name":"Hector ShiftPlan","short_name":"Hector","start_url":"./","display":"standalone","background_color":"#ffffff","theme_color":"#690708","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Hector Sicherheit GmbH",
+  "short_name": "Hector",
+  "description": "Offizielle Mitarbeiter-App der Hector Sicherheit GmbH",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#690708",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
