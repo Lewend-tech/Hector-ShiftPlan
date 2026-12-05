@@ -1,11 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HECTOR – Lohnabrechnung</title>
 <meta name="theme-color" content="#690708">
+<title>HECTOR Smart Lohnabrechnung</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -14,104 +13,110 @@
 <style>
 *{box-sizing:border-box}
 :root{
- --primary:#690708;
- --background:#f6f3f3;
- --surface:#fff;
- --text:#251b1b;
- --border:#e5dada;
+--primary:#690708;
+--background:#f6f3f3;
+--surface:#fff;
+--text:#251b1b;
+--border:#e5dada;
 }
 body{
- margin:0;
- background:var(--background);
- color:var(--text);
- font:15px system-ui,sans-serif;
+margin:0;
+background:var(--background);
+color:var(--text);
+font:15px system-ui,sans-serif;
 }
 header{
- background:var(--primary);
- color:white;
- padding:22px 18px;
- display:flex;
- align-items:center;
- gap:15px;
+background:var(--primary);
+color:white;
+padding:24px 18px;
+display:flex;
+align-items:center;
+gap:16px;
 }
 header img{width:62px}
 h1{font-size:21px;margin:0}
-header p{margin:5px 0 0;opacity:.8}
-main{max-width:1000px;margin:auto;padding:16px}
+header p{margin:6px 0 0;opacity:.8}
+main{max-width:1100px;margin:auto;padding:16px}
 section{
- background:var(--surface);
- border:1px solid var(--border);
- border-radius:16px;
- padding:20px;
- margin-bottom:16px;
+background:var(--surface);
+border:1px solid var(--border);
+border-radius:16px;
+padding:20px;
+margin-bottom:16px;
 }
 h2{font-size:19px;margin-top:0}
 button,.button{
- display:block;
- width:100%;
- padding:14px;
- margin:10px 0;
- border:0;
- border-radius:10px;
- background:var(--primary);
- color:white;
- font:inherit;
- font-weight:600;
- text-align:center;
- text-decoration:none;
- cursor:pointer;
+display:block;
+width:100%;
+padding:15px;
+margin:10px 0;
+border:0;
+border-radius:10px;
+background:var(--primary);
+color:white;
+font:inherit;
+font-weight:600;
+text-align:center;
+text-decoration:none;
+cursor:pointer;
 }
 button:disabled{opacity:.45}
 input{
- width:100%;
- padding:14px;
- border:1px solid var(--border);
- border-radius:10px;
- background:var(--surface);
- color:var(--text);
- font:inherit;
+width:100%;
+padding:14px;
+border:1px solid var(--border);
+border-radius:10px;
+background:var(--surface);
+color:var(--text);
+font:inherit;
 }
 .stats{
- display:grid;
- grid-template-columns:repeat(2,1fr);
- gap:12px;
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:12px;
 }
 .stat{
- background:var(--surface);
- border:1px solid var(--border);
- padding:16px;
- border-radius:12px;
+border:1px solid var(--border);
+border-radius:12px;
+padding:16px;
 }
 .stat strong{
- display:block;
- font-size:27px;
- color:var(--primary);
+display:block;
+font-size:27px;
+color:var(--primary);
 }
 .result{
- border:1px solid var(--border);
- border-radius:12px;
- padding:15px;
- margin:12px 0;
- overflow-wrap:anywhere;
+border:1px solid var(--border);
+border-radius:12px;
+padding:16px;
+margin:12px 0;
+overflow-wrap:anywhere;
 }
 .good{color:#16803c}
 .bad{color:#b42318}
 .warning{color:#a16207}
 small{opacity:.75}
-progress{width:100%;accent-color:var(--primary)}
-footer{text-align:center;padding:24px;opacity:.6}
+progress{
+width:100%;
+accent-color:var(--primary);
+}
+footer{
+text-align:center;
+padding:24px;
+opacity:.65;
+}
 [hidden]{display:none!important}
 @media(prefers-color-scheme:dark){
- :root{
-  --background:#171313;
-  --surface:#241d1d;
-  --text:#f4eeee;
-  --border:#493838;
- }
- .stat strong{color:#e5aaaa}
- .good{color:#65d78d}
- .bad{color:#ff8585}
- .warning{color:#f3c36a}
+:root{
+--background:#171313;
+--surface:#241d1d;
+--text:#f4eeee;
+--border:#493838;
+}
+.stat strong{color:#e5aaaa}
+.good{color:#65d78d}
+.bad{color:#ff8585}
+.warning{color:#f3c36a}
 }
 </style>
 </head>
@@ -134,7 +139,9 @@ Zurück zum Mitarbeiterportal
 
 <section>
 <h2>Sicherheitsprüfung</h2>
-<p id="authStatus">Berechtigung wird geprüft...</p>
+<p id="authStatus">
+Berechtigung wird geprüft...
+</p>
 </section>
 
 <div id="workspace" hidden>
@@ -154,7 +161,8 @@ accept=".pdf,application/pdf">
 PDF analysieren
 </button>
 
-<progress id="progress" value="0" max="100"></progress>
+<progress id="progress" value="0" max="100">
+</progress>
 
 <p id="status">Bereit zur Analyse.</p>
 </section>
@@ -163,6 +171,7 @@ PDF analysieren
 <h2>Importübersicht</h2>
 
 <div class="stats">
+
 <div class="stat">
 <strong id="pageCount">0</strong>
 PDF-Seiten
@@ -182,6 +191,17 @@ Nicht freigegeben
 <strong id="employeeCount">0</strong>
 Mitarbeiter
 </div>
+
+<div class="stat">
+<strong id="groupCount">0</strong>
+Dokumentgruppen
+</div>
+
+<div class="stat">
+<strong id="readyCount">0</strong>
+Prüfbereit
+</div>
+
 </div>
 </section>
 
@@ -191,33 +211,41 @@ Mitarbeiter
 </section>
 
 <section>
+<h2>Dokumentgruppen</h2>
+<div id="groups">
+Noch keine Dokumente analysiert.
+</div>
+</section>
+
+<section>
 <h2>Veröffentlichung</h2>
+
 <p>
-Die automatische Veröffentlichung bleibt
-bis zum Abschluss der Sicherheitsprüfung
+Die Veröffentlichung bleibt bis zum
+Abschluss der Sicherheitsprüfung
 deaktiviert.
 </p>
 
 <button disabled>
 Lohnabrechnungen veröffentlichen
 </button>
+
 </section>
 
 </div>
-
 </main>
 
 <footer>
 HECTOR Sicherheit GmbH<br>
-Smart Payroll Import · V1.0 Test
+Smart Payroll Import · V1.1 Test
 </footer>
 
 <script>
 "use strict";
 
 const db = window.supabase.createClient(
- "https://bctprgqpdnnpcpurvdiq.supabase.co",
- "sb_publishable_MV_tAqscyOlLaoQTeBED3w_fgIb1zQw"
+"https://bctprgqpdnnpcpurvdiq.supabase.co",
+"sb_publishable_MV_tAqscyOlLaoQTeBED3w_fgIb1zQw"
 );
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -229,438 +257,969 @@ let employees = [];
 let existingPayslips = [];
 let sourceBytes = null;
 let results = [];
+let groups = [];
 let previewUrl = null;
 
 const months = {
- Januar:1,
- Februar:2,
- März:3,
- April:4,
- Mai:5,
- Juni:6,
- Juli:7,
- August:8,
- September:9,
- Oktober:10,
- November:11,
- Dezember:12
+Januar:1,
+Februar:2,
+März:3,
+April:4,
+Mai:5,
+Juni:6,
+Juli:7,
+August:8,
+September:9,
+Oktober:10,
+November:11,
+Dezember:12
 };
 
 function normalizeName(value){
- return String(value || "")
- .normalize("NFC")
- .toLocaleLowerCase("de-DE")
- .replace(/\s+/g," ")
- .trim();
+return String(value || "")
+.normalize("NFC")
+.toLocaleLowerCase("de-DE")
+.replace(/\s+/g," ")
+.trim();
 }
 
 function normalizeNumber(value){
- const s = String(value || "").trim();
- if(!/^\d+$/.test(s)) return "";
- return s.replace(/^0+(?=\d)/,"");
+const s = String(value || "").trim();
+
+if(!/^\d+$/.test(s)) return "";
+
+return s.replace(/^0+(?=\d)/,"");
 }
 
 async function getAll(table,columns){
- let data = [];
- let start = 0;
 
- while(true){
-  const response = await db
-   .from(table)
-   .select(columns)
-   .order("id")
-   .range(start,start+199);
+let data = [];
+let start = 0;
 
-  if(response.error) throw response.error;
+while(true){
 
-  data.push(...response.data);
+const response = await db
+.from(table)
+.select(columns)
+.order("id")
+.range(start,start+199);
 
-  if(response.data.length < 200) break;
-  start += 200;
- }
+if(response.error) throw response.error;
 
- return data;
+data.push(...response.data);
+
+if(response.data.length < 200) break;
+
+start += 200;
+}
+
+return data;
+}
+
+async function loadData(){
+
+const {data,error} = await db.auth.getUser();
+
+if(error || !data.user){
+throw new Error("Bitte zuerst anmelden.");
+}
+
+const role = await db.rpc("get_my_role");
+
+if(role.error || role.data !== "owner"){
+throw new Error(
+"Nur der Firmeninhaber hat Zugriff."
+);
+}
+
+employees = await getAll(
+"employees",
+"id,full_name,personnel_number,active,user_id"
+);
+
+existingPayslips = await getAll(
+"payslips",
+"id,employee_id,payroll_month,payroll_year"
+);
+
+$("employeeCount").textContent =
+employees.length;
 }
 
 async function boot(){
- try{
-  const {data,error} = await db.auth.getUser();
 
-  if(error || !data.user){
-   throw new Error("Bitte zuerst anmelden.");
-  }
+try{
 
-  const role = await db.rpc("get_my_role");
+await loadData();
 
-  if(role.error || role.data !== "owner"){
-   throw new Error(
-    "Nur der Firmeninhaber hat Zugriff."
-   );
-  }
+$("authStatus").textContent =
+"Berechtigung bestätigt – Firmeninhaber";
 
-  employees = await getAll(
-   "employees",
-   "id,full_name,personnel_number,active,user_id"
-  );
+$("authStatus").className = "good";
 
-  existingPayslips = await getAll(
-   "payslips",
-   "id,employee_id,payroll_month,payroll_year"
-  );
+$("workspace").hidden = false;
 
-  $("employeeCount").textContent =
-   employees.length;
+}catch(error){
 
-  $("authStatus").textContent =
-   "Berechtigung bestätigt – Firmeninhaber";
+$("authStatus").textContent =
+error.message || "Zugriff verweigert.";
 
-  $("authStatus").className = "good";
-  $("workspace").hidden = false;
+$("authStatus").className = "bad";
 
- }catch(error){
-  $("authStatus").textContent =
-   error.message || "Zugriff verweigert.";
-
-  $("authStatus").className = "bad";
-  $("workspace").hidden = true;
- }
+$("workspace").hidden = true;
+}
 }
 
-function extractNumber(text){
- const values = [];
+function getPositionedItems(content,viewport){
 
- const patterns = [
-  /P\.\s*-\s*Nr\.\s*:\s*(\d+)/gi,
-  /Pers\.\s*-\s*Nr\.\s*:?\s*(\d+)/gi,
-  /Personalnummer\s*:?\s*(\d+)/gi
- ];
+return content.items
+.filter(i =>
+typeof i.str === "string" &&
+i.str.trim()
+)
+.map(i => {
 
- for(const pattern of patterns){
-  for(const match of text.matchAll(pattern)){
-   values.push(normalizeNumber(match[1]));
-  }
- }
+const p = viewport.convertToViewportPoint(
+i.transform[4],
+i.transform[5]
+);
 
- const unique = [...new Set(values.filter(Boolean))];
+return {
+text:i.str.trim(),
+x:p[0]/viewport.width,
+y:p[1]/viewport.height
+};
 
- return unique.length === 1 ? unique[0] : "";
-}
-
-function extractPeriod(text){
- const pattern =
- /\b(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+(20\d{2})\b/g;
-
- const found = [...text.matchAll(pattern)];
-
- const unique = [...new Set(
-  found.map(m => months[m[1]] + "/" + m[2])
- )];
-
- if(unique.length !== 1) return null;
-
- const [month,year] = unique[0].split("/");
-
- return {
-  month:Number(month),
-  year:Number(year)
- };
-}
-
-function extractRecipient(text){
- const match = text.match(
-  /(?:^|\n)\s*(?:Herrn|Frau)\s*\n\s*([^\n]+)/
- );
-
- return match ? match[1].trim() : "";
-}
-
-function extractSheet(text){
- const match = text.match(
-  /\bBlatt\s*:\s*(\d+)/i
- );
-
- return match ? Number(match[1]) : null;
+});
 }
 
 function pageText(content){
- const lines = [];
- let line = [];
- let previousY = null;
 
- for(const item of content.items){
-  if(typeof item.str !== "string") continue;
+const lines = [];
 
-  const y = item.transform[5];
+let line = [];
+let previousY = null;
 
-  if(previousY !== null &&
-     Math.abs(previousY-y)>2 &&
-     line.length){
+for(const item of content.items){
 
-   lines.push(line.join(" "));
-   line = [];
-  }
+if(typeof item.str !== "string") continue;
 
-  line.push(item.str);
-  previousY = y;
+const y = item.transform[5];
 
-  if(item.hasEOL){
-   lines.push(line.join(" "));
-   line = [];
-   previousY = null;
-  }
- }
+if(
+previousY !== null &&
+Math.abs(previousY-y)>2 &&
+line.length
+){
 
- if(line.length) lines.push(line.join(" "));
-
- return lines.join("\n");
+lines.push(line.join(" "));
+line = [];
 }
 
-function validatePage(text,page){
+line.push(item.str);
+previousY = y;
 
- const result = {
-  page,
-  name:extractRecipient(text),
-  number:extractNumber(text),
-  period:extractPeriod(text),
-  sheet:extractSheet(text),
-  employee:null,
-  valid:false,
-  reason:""
- };
+if(item.hasEOL){
 
- if(!/Abrechnung\s+der\s+Brutto.Netto.Bezüge/i
- .test(text)){
-  result.reason = "Dokumenttyp nicht bestätigt.";
-  return result;
- }
+lines.push(line.join(" "));
+line = [];
+previousY = null;
 
- if(!result.name || !result.number){
-  result.reason =
-   "Name oder Personalnummer nicht eindeutig.";
-  return result;
- }
+}
+}
 
- if(!result.period){
-  result.reason = "Abrechnungszeitraum unklar.";
-  return result;
- }
+if(line.length){
+lines.push(line.join(" "));
+}
 
- if(result.sheet === null){
-  result.reason = "Blattnummer nicht erkannt.";
-  return result;
- }
+return lines.join("\n");
+}
 
- const matches = employees.filter(e =>
-  normalizeNumber(e.personnel_number) ===
-  result.number
- );
+function extractNumber(text,items){
 
- if(matches.length !== 1){
-  result.reason =
-   "Personalnummer fehlt oder ist nicht eindeutig.";
-  return result;
- }
+const values = [];
 
- const employee = matches[0];
+const patterns = [
+/P\.\s*-\s*Nr\.\s*:\s*(\d+)/gi,
+/Personalnummer\s*:\s*(\d+)/gi
+];
 
- if(normalizeName(employee.full_name) !==
-    normalizeName(result.name)){
-  result.reason =
-   "Name und Personalnummer stimmen nicht überein.";
-  return result;
- }
+for(const pattern of patterns){
 
- result.employee = employee;
+for(const match of text.matchAll(pattern)){
 
- if(!employee.active){
-  result.reason = "Mitarbeiter ist nicht aktiv.";
-  return result;
- }
+values.push(
+normalizeNumber(match[1])
+);
 
- if(!employee.user_id){
-  result.reason = "Kein Benutzerkonto verknüpft.";
-  return result;
- }
+}
+}
 
- const duplicate = existingPayslips.some(p =>
-  p.employee_id === employee.id &&
-  p.payroll_month === result.period.month &&
-  p.payroll_year === result.period.year
- );
+const headerNumbers = items.filter(i =>
+i.x > 0.075 &&
+i.x < 0.155 &&
+i.y > 0.045 &&
+i.y < 0.075 &&
+/^\d{1,12}$/.test(i.text)
+);
 
- if(duplicate){
-  result.reason =
-   "Abrechnung für diesen Zeitraum bereits vorhanden.";
-  return result;
- }
+for(const item of headerNumbers){
 
- result.valid = true;
- result.reason = "Name und Personalnummer bestätigt.";
+values.push(
+normalizeNumber(item.text)
+);
 
- return result;
+}
+
+const unique = [
+...new Set(values.filter(Boolean))
+];
+
+return {
+number:unique.length === 1 ? unique[0] : "",
+conflict:unique.length > 1
+};
+}
+
+function extractPeriod(text){
+
+const pattern =
+/\b(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+(20\d{2})\b/g;
+
+const found = [...text.matchAll(pattern)];
+
+const unique = [...new Set(
+found.map(m => months[m[1]]+"/"+m[2])
+)];
+
+if(unique.length !== 1) return null;
+
+const [month,year] = unique[0].split("/");
+
+return {
+month:Number(month),
+year:Number(year)
+};
+}
+
+function extractRecipient(text){
+
+const matches = [...text.matchAll(
+/(?:^|\n)\s*(?:Herrn|Frau)\s*\n\s*([^\n]+)/g
+)];
+
+const names = [...new Set(
+matches.map(m => m[1].trim())
+)];
+
+return names.length === 1 ? names[0] : "";
+}
+
+function extractSheet(text,items){
+
+const candidates = [];
+
+const top = items.filter(i =>
+i.x > 0.80 &&
+i.y < 0.065
+);
+
+for(const item of top){
+
+const direct = item.text.match(
+/^Blatt\s*:\s*(\d{1,4})$/i
+);
+
+if(direct){
+candidates.push(Number(direct[1]));
+}
+}
+
+const labels = top.filter(i =>
+/^Blatt\s*:?\s*$/i.test(i.text)
+);
+
+for(const label of labels){
+
+const numbers = top.filter(i =>
+i.x > label.x &&
+i.x > 0.92 &&
+Math.abs(i.y-label.y)<0.004 &&
+/^\d{1,4}$/.test(i.text)
+);
+
+if(numbers.length === 1){
+
+candidates.push(
+Number(numbers[0].text)
+);
+
+}else if(numbers.length > 1){
+
+return null;
+
+}
+}
+
+const textMatches = [...text.matchAll(
+/\bBlatt\s*:\s*(\d{1,4})(?![\d/])/gi
+)];
+
+for(const match of textMatches){
+
+candidates.push(Number(match[1]));
+
+}
+
+const unique = [...new Set(
+candidates.filter(n =>
+Number.isInteger(n) && n > 0
+)
+)];
+
+return unique.length === 1
+? unique[0]
+: null;
+}
+
+function validatePage(
+text,
+page,
+content,
+viewport
+){
+
+const items = getPositionedItems(
+content,
+viewport
+);
+
+const extracted = extractNumber(
+text,
+items
+);
+
+const result = {
+page,
+name:extractRecipient(text),
+number:extracted.number,
+period:extractPeriod(text),
+sheet:extractSheet(text,items),
+employee:null,
+identityMatched:false,
+valid:false,
+reason:""
+};
+
+if(
+!/Abrechnung\s+der\s+Brutto.Netto.Bezüge/i
+.test(text)
+){
+
+result.reason =
+"Dokumenttyp nicht bestätigt.";
+
+return result;
+}
+
+if(extracted.conflict){
+
+result.reason =
+"Widersprüchliche Personalnummern.";
+
+return result;
+}
+
+if(!result.name || !result.number){
+
+result.reason =
+"Name oder Personalnummer nicht eindeutig.";
+
+return result;
+}
+
+if(!result.period){
+
+result.reason =
+"Abrechnungszeitraum unklar.";
+
+return result;
+}
+
+if(result.sheet === null){
+
+result.reason =
+"Blattnummer nicht erkannt.";
+
+return result;
+}
+
+const matches = employees.filter(e =>
+normalizeNumber(e.personnel_number)
+=== result.number
+);
+
+if(matches.length !== 1){
+
+result.reason =
+"Personalnummer fehlt oder ist nicht eindeutig.";
+
+return result;
+}
+
+const employee = matches[0];
+
+if(
+normalizeName(employee.full_name)
+!== normalizeName(result.name)
+){
+
+result.reason =
+"Name und Personalnummer stimmen nicht überein.";
+
+return result;
+}
+
+result.employee = employee;
+result.identityMatched = true;
+
+if(!employee.active){
+
+result.reason =
+"Mitarbeiter ist nicht aktiv.";
+
+return result;
+}
+
+if(!employee.user_id){
+
+result.reason =
+"Kein Benutzerkonto verknüpft.";
+
+return result;
+}
+
+const accountMatches = employees.filter(e =>
+e.user_id === employee.user_id
+);
+
+if(accountMatches.length !== 1){
+
+result.reason =
+"Benutzerkonto nicht eindeutig zugeordnet.";
+
+return result;
+}
+
+const duplicate = existingPayslips.some(p =>
+p.employee_id === employee.id &&
+p.payroll_month === result.period.month &&
+p.payroll_year === result.period.year
+);
+
+if(duplicate){
+
+result.reason =
+"Abrechnung für diesen Zeitraum bereits vorhanden.";
+
+return result;
+}
+
+result.valid = true;
+
+result.reason =
+"Name und Personalnummer bestätigt.";
+
+return result;
+}
+
+function buildGroups(){
+
+const map = new Map();
+
+for(const r of results){
+
+if(
+!r.identityMatched ||
+!r.employee ||
+!r.period
+){
+
+continue;
+}
+
+const key = [
+r.employee.id,
+r.period.year,
+r.period.month
+].join(":");
+
+if(!map.has(key)){
+
+map.set(key,{
+key,
+employee:r.employee,
+period:r.period,
+pages:[],
+valid:false,
+reason:""
+});
+
+}
+
+map.get(key).pages.push(r);
+
+}
+
+groups = [...map.values()];
+
+for(const group of groups){
+
+group.pages.sort((a,b) =>
+a.page-b.page
+);
+
+const sheets = group.pages.map(p =>
+p.sheet
+);
+
+const correctSequence = sheets.every(
+(sheet,index) => sheet === index+1
+);
+
+const consecutivePages =
+group.pages.every((p,index) =>
+index === 0 ||
+p.page === group.pages[index-1].page+1
+);
+
+if(!correctSequence){
+
+group.reason =
+"Blattfolge unvollständig oder doppelt.";
+
+continue;
+}
+
+if(!consecutivePages){
+
+group.reason =
+"Dokumentseiten nicht zusammenhängend.";
+
+continue;
+}
+
+if(group.pages.some(p => !p.valid)){
+
+group.reason =
+"Mindestens eine Seite ist nicht freigegeben.";
+
+continue;
+}
+
+group.valid = true;
+
+group.reason =
+"Dokumentgruppe zur manuellen Prüfung bereit.";
+
+}
 }
 
 function addText(parent,text,className){
- const p = document.createElement("p");
- p.textContent = text;
- if(className) p.className = className;
- parent.appendChild(p);
+
+const p = document.createElement("p");
+
+p.textContent = text;
+
+if(className){
+p.className = className;
+}
+
+parent.appendChild(p);
+}
+
+function createCard(parent,title){
+
+const card = document.createElement("div");
+
+card.className = "result";
+
+const heading =
+document.createElement("strong");
+
+heading.textContent = title;
+
+card.appendChild(heading);
+
+parent.appendChild(card);
+
+return card;
+}
+
+function previewButton(parent,label,pages){
+
+const button =
+document.createElement("button");
+
+button.textContent = label;
+
+button.onclick = async () => {
+
+try{
+
+await previewPages(pages);
+
+}catch(error){
+
+$("status").textContent =
+"Vorschau nicht möglich.";
+
+}
+};
+
+parent.appendChild(button);
 }
 
 function renderResults(){
- const container = $("results");
- container.replaceChildren();
 
- $("pageCount").textContent = results.length;
+const container = $("results");
 
- $("matchCount").textContent =
-  results.filter(r=>r.valid).length;
+container.replaceChildren();
 
- $("errorCount").textContent =
-  results.filter(r=>!r.valid).length;
+$("pageCount").textContent =
+results.length;
 
- for(const r of results){
-  const card = document.createElement("div");
-  card.className = "result";
+$("matchCount").textContent =
+results.filter(r => r.identityMatched).length;
 
-  const heading = document.createElement("strong");
-  heading.textContent = "PDF-Seite " + r.page;
-  card.appendChild(heading);
+$("errorCount").textContent =
+results.filter(r => !r.valid).length;
 
-  addText(card,"Name: " +
-   (r.name || "Nicht erkannt"));
+for(const r of results){
 
-  addText(card,"Personalnummer: " +
-   (r.number || "Nicht erkannt"));
+const card = createCard(
+container,
+"PDF-Seite "+r.page
+);
 
-  addText(card,"Zeitraum: " +
-   (r.period
-    ? r.period.month + "/" + r.period.year
-    : "Unbekannt"));
+addText(
+card,
+"Name: "+(r.name || "Nicht erkannt")
+);
 
-  addText(card,"Blatt: " +
-   (r.sheet ?? "Unbekannt"));
+addText(
+card,
+"Personalnummer: "+
+(r.number || "Nicht erkannt")
+);
 
-  addText(card,r.reason,r.valid?"good":"bad");
+addText(
+card,
+"Zeitraum: "+
+(r.period
+?r.period.month+"/"+r.period.year
+:"Unbekannt")
+);
 
-  const button = document.createElement("button");
-  button.textContent = "PDF-Seite ansehen";
+addText(
+card,
+"Blatt: "+(r.sheet ?? "Unbekannt")
+);
 
-  button.onclick = async () => {
-   try{
-    await previewPage(r.page);
-   }catch(error){
-    $("status").textContent =
-     "Vorschau nicht möglich.";
-   }
-  };
+if(r.identityMatched){
 
-  card.appendChild(button);
-  container.appendChild(card);
- }
+addText(
+card,
+"Identität bestätigt",
+"good"
+);
+
 }
 
-async function previewPage(page){
- if(!sourceBytes) return;
+addText(
+card,
+r.reason,
+r.valid?"good":"bad"
+);
 
- const original = await PDFLib.PDFDocument.load(
-  sourceBytes.slice(0)
- );
+previewButton(
+card,
+"PDF-Seite ansehen",
+[r.page]
+);
 
- const output = await PDFLib.PDFDocument.create();
-
- const pages = await output.copyPages(
-  original,[page-1]
- );
-
- output.addPage(pages[0]);
-
- const bytes = await output.save();
-
- if(previewUrl) URL.revokeObjectURL(previewUrl);
-
- previewUrl = URL.createObjectURL(
-  new Blob([bytes],{type:"application/pdf"})
- );
-
- const link = document.createElement("a");
- link.href = previewUrl;
- link.target = "_blank";
- link.rel = "noopener noreferrer";
- link.click();
+}
 }
 
-$("analyseBtn").onclick = async function(){
+function renderGroups(){
 
- const file = $("pdfFile").files[0];
+const container = $("groups");
 
- if(!file){
-  $("status").textContent =
-   "Bitte eine PDF-Datei auswählen.";
-  return;
- }
+container.replaceChildren();
 
- this.disabled = true;
- results = [];
- sourceBytes = null;
- $("results").replaceChildren();
- $("progress").value = 0;
- $("status").textContent = "PDF wird analysiert...";
+$("groupCount").textContent =
+groups.length;
 
- let pdf = null;
+$("readyCount").textContent =
+groups.filter(g => g.valid).length;
 
- try{
-  sourceBytes = await file.arrayBuffer();
+if(!groups.length){
 
-  pdf = await pdfjsLib.getDocument({
-   data:new Uint8Array(sourceBytes.slice(0)),
-   isEvalSupported:false
-  }).promise;
+addText(
+container,
+"Keine eindeutigen Dokumentgruppen vorhanden."
+);
 
-  for(let i=1;i<=pdf.numPages;i++){
+return;
+}
 
-   const page = await pdf.getPage(i);
-   const content = await page.getTextContent();
-   const text = pageText(content);
+for(const group of groups){
 
-   results.push(validatePage(text,i));
+const card = createCard(
+container,
+group.employee.full_name
+);
 
-   $("progress").value =
-    Math.round(i/pdf.numPages*100);
+addText(
+card,
+"Personalnummer: "+
+group.employee.personnel_number
+);
 
-   $("status").textContent =
-    "Seite "+i+" von "+pdf.numPages;
+addText(
+card,
+"Zeitraum: "+
+group.period.month+"/"+group.period.year
+);
 
-   page.cleanup();
-  }
+addText(
+card,
+"Seiten: "+
+group.pages.map(p => p.page).join(", ")
+);
 
-  renderResults();
+addText(
+card,
+"Blätter: "+
+group.pages.map(p => p.sheet).join(", ")
+);
 
-  $("status").textContent =
-   "Analyse abgeschlossen. Keine Daten veröffentlicht.";
+addText(
+card,
+group.reason,
+group.valid?"good":"warning"
+);
 
- }catch(error){
-  results = [];
-  sourceBytes = null;
-  renderResults();
+previewButton(
+card,
+"Dokumentgruppe ansehen",
+group.pages.map(p => p.page)
+);
 
-  $("status").textContent =
-   "Analyse fehlgeschlagen: "+
-   (error.message || "Unbekannter Fehler");
+}
+}
 
- }finally{
-  if(pdf) await pdf.destroy();
-  this.disabled = false;
- }
+async function previewPages(pages){
+
+if(!sourceBytes || !pages.length){
+
+throw new Error(
+"Keine PDF-Datei vorhanden."
+);
+
+}
+
+const original =
+await PDFLib.PDFDocument.load(
+sourceBytes.slice(0)
+);
+
+const output =
+await PDFLib.PDFDocument.create();
+
+const copied = await output.copyPages(
+original,
+pages.map(p => p-1)
+);
+
+for(const page of copied){
+
+output.addPage(page);
+
+}
+
+const bytes = await output.save();
+
+if(previewUrl){
+
+URL.revokeObjectURL(previewUrl);
+
+}
+
+previewUrl = URL.createObjectURL(
+new Blob(
+[bytes],
+{type:"application/pdf"}
+)
+);
+
+const link =
+document.createElement("a");
+
+link.href = previewUrl;
+link.target = "_blank";
+link.rel = "noopener noreferrer";
+
+link.click();
+}
+
+function resetAnalysis(){
+
+results = [];
+groups = [];
+sourceBytes = null;
+
+if(previewUrl){
+
+URL.revokeObjectURL(previewUrl);
+previewUrl = null;
+
+}
+
+$("progress").value = 0;
+
+renderResults();
+renderGroups();
+}
+
+$("pdfFile").onchange = () => {
+
+resetAnalysis();
+
+$("status").textContent =
+"Bereit zur Analyse.";
+
+};
+
+$("analyseBtn").onclick =
+async function(){
+
+const file = $("pdfFile").files[0];
+
+if(!file){
+
+$("status").textContent =
+"Bitte eine PDF-Datei auswählen.";
+
+return;
+}
+
+this.disabled = true;
+
+$("pdfFile").disabled = true;
+
+resetAnalysis();
+
+$("status").textContent =
+"PDF wird analysiert...";
+
+let pdf = null;
+
+try{
+
+await loadData();
+
+sourceBytes = await file.arrayBuffer();
+
+pdf = await pdfjsLib.getDocument({
+
+data:new Uint8Array(
+sourceBytes.slice(0)
+),
+
+isEvalSupported:false
+
+}).promise;
+
+for(let i=1;i<=pdf.numPages;i++){
+
+const page = await pdf.getPage(i);
+
+const content =
+await page.getTextContent();
+
+const text = pageText(content);
+
+const viewport =
+page.getViewport({scale:1});
+
+results.push(
+validatePage(
+text,
+i,
+content,
+viewport
+)
+);
+
+$("progress").value =
+Math.round(i/pdf.numPages*100);
+
+$("status").textContent =
+"Seite "+i+" von "+pdf.numPages;
+
+page.cleanup();
+
+}
+
+buildGroups();
+
+renderResults();
+
+renderGroups();
+
+$("status").textContent =
+"Analyse abgeschlossen. Keine Daten veröffentlicht.";
+
+}catch(error){
+
+resetAnalysis();
+
+$("status").textContent =
+"Analyse fehlgeschlagen: "+
+(error.message || "Unbekannter Fehler");
+
+}finally{
+
+try{
+
+if(pdf) await pdf.destroy();
+
+}finally{
+
+this.disabled = false;
+
+$("pdfFile").disabled = false;
+
+}
+
+}
+
 };
 
 window.addEventListener("pagehide",()=>{
- if(previewUrl) URL.revokeObjectURL(previewUrl);
+
+if(previewUrl){
+
+URL.revokeObjectURL(previewUrl);
+
+}
+
 });
 
 boot();
+
 </script>
 
 </body>
 </html>
-
