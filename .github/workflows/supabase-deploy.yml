@@ -24,5 +24,6 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase functions deploy send-push-notification \
-            --project-ref bctprgqpdnnpcpurvdiq \
-            --use-api
+            --remote=bctprgqpdnnpcpurvdiq \
+            --use-api \
+            --yes
