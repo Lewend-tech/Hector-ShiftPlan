@@ -73,11 +73,57 @@ workflows:
         script: |
           npx cap sync android
 
-      - name: Generate official Android icon
+      - name: Generate official Hector branding
         script: |
           mkdir -p assets
-          node -e "require('sharp')('icon.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).flatten({background:'#ffffff'}).png().toFile('assets/icon-only.png')"
-          npx capacitor-assets generate --android
+          node <<'JS'
+          const sharp = require('sharp');
+
+          async function run() {
+            const bg = '#690708';
+
+            await sharp('icon.png')
+              .resize(1024, 1024, {
+                fit: 'contain',
+                background: bg
+              })
+              .flatten({background: bg})
+              .png()
+              .toFile('assets/icon-only.png');
+
+            const logo = await sharp('icon.png')
+              .resize(700, 700, {
+                fit: 'contain',
+                background: bg
+              })
+              .flatten({background: bg})
+              .png()
+              .toBuffer();
+
+            await sharp({
+              create: {
+                width: 2732,
+                height: 2732,
+                channels: 3,
+                background: bg
+              }
+            })
+            .composite([{input: logo, gravity: 'centre'}])
+            .png()
+            .toFile('assets/splash.png');
+          }
+
+          run().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          JS
+
+          npx capacitor-assets generate --android \
+            --iconBackgroundColor '#690708' \
+            --iconBackgroundColorDark '#690708' \
+            --splashBackgroundColor '#690708' \
+            --splashBackgroundColorDark '#690708'
 
       - name: Replace Android launcher icons
         script: |
@@ -88,6 +134,8 @@ workflows:
 
           async function run() {
             const base = 'android/app/src/main/res';
+            const bg = '#690708';
+
             const sizes = {
               mdpi: 48,
               hdpi: 72,
@@ -104,9 +152,9 @@ workflows:
                 await sharp('icon.png')
                   .resize(size, size, {
                     fit: 'contain',
-                    background: '#ffffff'
+                    background: bg
                   })
-                  .flatten({background: '#ffffff'})
+                  .flatten({background: bg})
                   .png()
                   .toFile(path.join(dir, name + '.png'));
 
@@ -122,7 +170,7 @@ workflows:
               if (fs.existsSync(file)) fs.unlinkSync(file);
             }
 
-            console.log('Official HECTOR launcher icons installed.');
+            console.log('Official HECTOR gold launcher icons installed.');
           }
 
           run().catch(error => {
@@ -193,11 +241,57 @@ workflows:
           fi
           npx cap sync ios
 
-      - name: Generate official iOS icon
+      - name: Generate official Hector branding
         script: |
           mkdir -p assets
-          node -e "require('sharp')('icon.png').resize(1024,1024,{fit:'contain',background:'#ffffff'}).flatten({background:'#ffffff'}).png().toFile('assets/icon-only.png')"
-          npx capacitor-assets generate --ios
+          node <<'JS'
+          const sharp = require('sharp');
+
+          async function run() {
+            const bg = '#690708';
+
+            await sharp('icon.png')
+              .resize(1024, 1024, {
+                fit: 'contain',
+                background: bg
+              })
+              .flatten({background: bg})
+              .png()
+              .toFile('assets/icon-only.png');
+
+            const logo = await sharp('icon.png')
+              .resize(700, 700, {
+                fit: 'contain',
+                background: bg
+              })
+              .flatten({background: bg})
+              .png()
+              .toBuffer();
+
+            await sharp({
+              create: {
+                width: 2732,
+                height: 2732,
+                channels: 3,
+                background: bg
+              }
+            })
+            .composite([{input: logo, gravity: 'centre'}])
+            .png()
+            .toFile('assets/splash.png');
+          }
+
+          run().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          JS
+
+          npx capacitor-assets generate --ios \
+            --iconBackgroundColor '#690708' \
+            --iconBackgroundColorDark '#690708' \
+            --splashBackgroundColor '#690708' \
+            --splashBackgroundColorDark '#690708'
 
       - name: Set iOS application name
         script: |
