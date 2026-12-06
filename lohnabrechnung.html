@@ -5,7 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#690708">
-<title>HECTOR Payroll V1.5</title>
+<title>HECTOR Payroll V1.6</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f3f3;color:#251b1b;font:16px system-ui}
@@ -18,8 +19,9 @@ section{background:white;border:1px solid #e5dada;border-radius:16px;padding:18p
 button,a.back{display:block;width:100%;padding:14px;background:#690708;color:white;border:0;border-radius:10px;font:inherit;text-align:center;text-decoration:none;margin:10px 0;cursor:pointer}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.secondary{background:#514747}
+button.danger{background:#a52b20}
 input,select{max-width:100%;font:inherit}
-input[type=file],input[type=search],select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px}
+input[type=file],input[type=search],select{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:6px 0}
 article{border:1px solid #e5dada;border-radius:12px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
 .ok{color:#28773b}
 .bad{color:#a52b20}
@@ -34,13 +36,14 @@ small{color:#756565}
 .stat strong{display:block;font-size:26px;margin-top:6px;color:#690708}
 </style>
 </head>
+
 <body>
 
 <header>
 <img src="logo.webp" alt="HECTOR">
 <div>
 <h1>Smart Lohnabrechnung</h1>
-HECTOR Sicherheit GmbH · V1.5
+HECTOR Sicherheit GmbH · V1.6
 </div>
 </header>
 
@@ -78,11 +81,9 @@ PDF analysieren
 <progress id="progress" value="0" max="1"></progress>
 
 <p id="status"></p>
-
 </section>
 
 <section>
-
 <h2>Importübersicht</h2>
 
 <div class="stats">
@@ -110,7 +111,6 @@ Dokumentgruppen
 </div>
 
 <pre id="summary"></pre>
-
 </section>
 
 <section>
@@ -124,7 +124,6 @@ Dokumentgruppen
 </section>
 
 <section>
-
 <h2>Prüfung und Testverteilung</h2>
 
 <label>
@@ -156,15 +155,33 @@ Importansicht zurücksetzen
 <small>
 Bereits veröffentlichte Dokumente bleiben erhalten.
 </small>
-
 </section>
 
 <section>
 
 <h2>Dokumentenverwaltung</h2>
 
+<div class="stats">
+
+<div class="stat">
+Aktuelle Dokumente
+<strong id="activeCount">0</strong>
+</div>
+
+<div class="stat">
+Archivierte Dokumente
+<strong id="archiveCount">0</strong>
+</div>
+
+</div>
+
+<p>
+Archivierte Dokumente bleiben für die
+berechtigten Mitarbeiter verfügbar.
+</p>
+
 <input id="search" type="search"
-placeholder="Mitarbeiter oder Zeitraum suchen">
+placeholder="Mitarbeiter, Personalnummer oder Zeitraum suchen">
 
 <select id="filter">
 <option value="active">Aktuelle Dokumente</option>
@@ -183,12 +200,11 @@ Dokumente aktualisieren
 </section>
 
 </div>
-
 </main>
 
 <footer>
 HECTOR Sicherheit GmbH<br>
-Interne Dokumentenverwaltung · V1.5
+Interne Dokumentenverwaltung · V1.6
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
@@ -232,8 +248,6 @@ const months =
 
 const unique = a => [...new Set(a)];
 
-/* Unicode normalization */
-
 const clean = s => String(s ?? '')
 .normalize('NFC')
 .trim()
@@ -245,16 +259,6 @@ const norm = s => clean(s)
 const nameKey = s => clean(s)
 .replace(/ẞ/g,'ß')
 .toLocaleLowerCase('de-DE');
-
-/*
-Personalnummer:
-- Unicode Latin letters
-- German umlauts
-- ASCII digits
-- Special characters
-- Leading zeros preserved
-- Case-sensitive matching
-*/
 
 function num(s){
 
@@ -395,7 +399,10 @@ b.onclick = async()=>{
 if(busy)
 return;
 
+busy = true;
 b.disabled = true;
+
+check();
 
 try{
 
@@ -407,7 +414,10 @@ alert(e.message || String(e));
 
 }finally{
 
+busy = false;
 b.disabled = false;
+
+check();
 
 }
 
@@ -613,8 +623,6 @@ const test =
 /TESTDOKUMENT|TESTDATEN|NICHT ZUR AUSZAHLUNG|KEINE ECHTE LOHNABRECHNUNG|NUR ZU TESTZWECKEN|TESTABRECHNUNG/iu
 .test(text);
 
-/* Explicit personnel numbers */
-
 const rawNumbers = Array.from(
 
 text.matchAll(
@@ -631,8 +639,6 @@ rawNumbers.map(num).filter(Boolean)
 
 const invalidExplicit =
 rawNumbers.some(v=>!num(v));
-
-/* Position fallback for numeric payroll formats */
 
 const positionalNumbers = unique(
 
@@ -655,8 +661,6 @@ const ns = test
 ...explicitNumbers,
 ...positionalNumbers
 ]);
-
-/* Names with Unicode characters */
 
 const rawNames = [
 
@@ -685,8 +689,6 @@ m=>clean(m[1])
 const names = unique(
 rawNames.map(nameKey)
 );
-
-/* Payroll period */
 
 const periods = unique([
 
@@ -732,8 +734,6 @@ m=>m[1]+'-'+m[2]
 )
 
 ]);
-
-/* Page numbers */
 
 const sheetMatches = Array.from(
 
@@ -915,8 +915,6 @@ p.getViewport({scale:1})
 
 r.index = i-1;
 
-/* Exact employee number matching */
-
 const matches = employees.filter(e=>
 
 r.number &&
@@ -927,8 +925,6 @@ num(e.personnel_number)===r.number
 const e = matches.length===1
 ? matches[0]
 : null;
-
-/* Local test accounts only */
 
 const localTest = Boolean(
 
@@ -1024,8 +1020,6 @@ i/pdf.numPages;
 p.cleanup();
 
 }
-
-/* Group pages by employee and period */
 
 const map = new Map();
 
@@ -1452,7 +1446,7 @@ check();
 
 };
 
-/* Document archive */
+/* HECTOR Document Management V1.6 */
 
 async function loadHistory(){
 
@@ -1470,19 +1464,19 @@ history = await all(
 
 'payslips',
 
-'id,employee_id,payroll_month,payroll_year,file_path,created_at,admin_archived_at'
+'id,employee_id,payroll_month,payroll_year,file_path,created_at,admin_archived_at,document_hash'
 
+);
+
+const employeeMap = new Map(
+historyEmployees.map(e=>[e.id,e])
 );
 
 history = history.map(p=>({
 
 ...p,
 
-employee:historyEmployees.find(
-
-e=>e.id===p.employee_id
-
-)
+employee:employeeMap.get(p.employee_id)
 
 }));
 
@@ -1493,9 +1487,168 @@ new Date(a.created_at)
 
 );
 
+say(
+'activeCount',
+history.filter(p=>!p.admin_archived_at).length
+);
+
+say(
+'archiveCount',
+history.filter(p=>p.admin_archived_at).length
+);
+
 renderHistory();
 
 }
+
+/* Secure PDF download */
+
+async function openPayslip(p){
+
+const tab =
+window.open('about:blank','_blank');
+
+try{
+
+if(tab)
+tab.opener = null;
+
+await owner();
+
+const r = await db.storage
+.from(BUCKET)
+.download(p.file_path);
+
+if(r.error)
+throw r.error;
+
+if(!r.data || !r.data.size)
+throw Error('PDF-Datei nicht verfügbar.');
+
+openBlob(r.data,tab);
+
+}catch(err){
+
+if(tab)
+tab.close();
+
+throw err;
+
+}
+
+}
+
+/* Archive and restore */
+
+async function archivePayslip(p){
+
+await owner();
+
+const archive = !p.admin_archived_at;
+
+const question = archive
+
+? 'Dokument archivieren? Der Mitarbeiter behält weiterhin Zugriff.'
+
+: 'Dokument aus dem Archiv wiederherstellen?';
+
+if(!window.confirm(question))
+return;
+
+const r = await db.rpc(
+
+'hector_archive_document',
+
+{
+
+p_type:'payslip',
+
+p_id:p.id,
+
+p_archive:archive
+
+}
+
+);
+
+if(r.error)
+throw r.error;
+
+if(r.data!==true)
+throw Error('Vorgang fehlgeschlagen.');
+
+await loadHistory();
+
+alert(
+
+archive
+
+? 'Dokument erfolgreich archiviert.'
+
+: 'Dokument erfolgreich wiederhergestellt.'
+
+);
+
+}
+
+/* Secure resend V1.6 */
+
+async function resendPayslip(p){
+
+await owner();
+
+const e = p.employee;
+
+if(!e || !e.active || !e.user_id)
+throw Error('Mitarbeiterkonto nicht verfügbar.');
+
+const period =
+
+String(p.payroll_month)
+.padStart(2,'0')+
+
+'/'+p.payroll_year;
+
+if(!window.confirm(
+
+'Lohnabrechnung erneut senden?\n\n'+
+
+'Mitarbeiter: '+e.full_name+'\n'+
+
+'Zeitraum: '+period+'\n\n'+
+
+'Es wird eine neue Benachrichtigung erstellt.'
+
+))
+return;
+
+const r = await db.rpc(
+
+'hector_resend_payslip',
+
+{
+
+p_payslip_id:p.id
+
+}
+
+);
+
+if(r.error)
+throw r.error;
+
+if(r.data!==true)
+throw Error('Versand fehlgeschlagen.');
+
+alert(
+'Benachrichtigung erfolgreich erstellt.'
+);
+
+await loadHistory();
+
+}
+
+/* Document list */
 
 function renderHistory(){
 
@@ -1571,113 +1724,141 @@ p.admin_archived_at
 
 : 'Veröffentlicht'
 
-)
+),
 
-]
+p.admin_archived_at
+
+? 'Archiviert am: '+
+
+new Date(p.admin_archived_at)
+.toLocaleString('de-DE')
+
+: '',
+
+'Empfängerkonto: '+(
+
+e?.active && e.user_id
+
+? 'Aktiv und verknüpft'
+
+: 'Nicht verfügbar'
+
+),
+
+p.document_hash
+
+? 'SHA-256: '+p.document_hash.slice(0,16)+'…'
+
+: 'Altdokument ohne SHA-256'
+
+].filter(Boolean)
 
 );
-
-action(a,'PDF öffnen',async()=>{
-
-const tab =
-window.open('about:blank','_blank');
-
-try{
-
-if(tab)
-tab.opener = null;
-
-await owner();
-
-const r = await db.storage
-
-.from(BUCKET)
-
-.download(p.file_path);
-
-if(r.error)
-throw r.error;
-
-openBlob(r.data,tab);
-
-}catch(err){
-
-if(tab)
-tab.close();
-
-throw err;
-
-}
-
-});
 
 action(
 
 a,
 
+'PDF öffnen',
+
+async()=>{
+
+await openPayslip(p);
+
+}
+
+);
+
+const archiveButton = action(
+
+a,
+
 p.admin_archived_at
 
-? 'Aus Archiv wiederherstellen'
+? 'Wiederherstellen'
 
 : 'Archivieren',
 
 async()=>{
 
-await owner();
-
-if(!window.confirm(
-
-p.admin_archived_at
-
-? 'Dokument wiederherstellen?'
-
-: 'Dokument archivieren?'
-
-))
-return;
-
-const r = await db.rpc(
-
-'hector_archive_document',
-
-{
-
-p_type:'payslip',
-
-p_id:p.id,
-
-p_archive:!p.admin_archived_at
+await archivePayslip(p);
 
 }
 
 );
 
-if(r.error)
-throw r.error;
-
-await loadHistory();
-
-}
-
-);
+archiveButton.className = 'secondary';
 
 if(e?.active && e.user_id){
 
-const b =
-document.createElement('button');
+action(
 
-b.textContent =
-'Erinnerung erneut senden';
+a,
 
+'Erneut senden',
+
+async()=>{
+
+await resendPayslip(p);
+
+}
+
+);
+
+}else{
+
+const b = document.createElement('button');
+
+b.textContent = 'Erneut senden';
 b.disabled = true;
 
 a.append(b);
 
+const note = document.createElement('small');
+
+note.textContent =
+'Das Mitarbeiterkonto ist nicht aktiv oder nicht verknüpft.';
+
+a.append(note);
+
 }
+
+/* Permanent deletion remains locked */
+
+const deleteButton =
+document.createElement('button');
+
+deleteButton.textContent =
+'Endgültig löschen – gesperrt';
+
+deleteButton.className = 'danger';
+
+deleteButton.disabled = true;
+
+a.append(deleteButton);
+
+const deleteNote =
+document.createElement('small');
+
+deleteNote.textContent =
+'Endgültige Löschung erst nach Sicherheitsfreigabe und Prüfung der Aufbewahrungspflichten.';
+
+a.append(deleteNote);
 
 }
 
 say('historyStatus',count+' Dokumente');
+
+if(count===0){
+
+const empty = document.createElement('p');
+
+empty.textContent =
+'Keine passenden Dokumente vorhanden.';
+
+$('history').append(empty);
+
+}
 
 }
 
@@ -1690,13 +1871,23 @@ $('refresh').onclick = async()=>{
 if(busy)
 return;
 
+busy = true;
+
+check();
+
 try{
 
 await loadHistory();
 
 }catch(e){
 
-say('historyStatus',e.message);
+say('historyStatus',e.message || String(e));
+
+}finally{
+
+busy = false;
+
+check();
 
 }
 
@@ -1735,7 +1926,7 @@ await loadHistory();
 
 }catch(e){
 
-say('historyStatus',e.message);
+say('historyStatus',e.message || String(e));
 
 }
 
@@ -1743,7 +1934,7 @@ say('historyStatus',e.message);
 
 $('work').hidden = true;
 
-say('auth',e.message);
+say('auth',e.message || String(e));
 
 }
 
