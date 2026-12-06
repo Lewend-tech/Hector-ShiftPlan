@@ -18,24 +18,7 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get("PUSH_WEBHOOK_SECRET");
   const incoming = req.headers.get("x-webhook-secret");
 
-  const authorized =
-    Boolean(secret) &&
-    incoming === secret;
-
-  console.log(JSON.stringify({
-    event: "push_auth_diagnostic_v1",
-    environment_secret_present: Boolean(secret),
-    header_present: Boolean(incoming),
-    environment_length: secret?.length ?? 0,
-    header_length: incoming?.length ?? 0,
-    environment_valid_format:
-      /^[0-9a-f]{64}$/.test(secret ?? ""),
-    header_valid_format:
-      /^[0-9a-f]{64}$/.test(incoming ?? ""),
-    secrets_match: authorized
-  }));
-
-  if (!authorized) {
+  if (!secret || incoming !== secret) {
     return reply({ error: "Unauthorized" }, 401);
   }
 
@@ -104,7 +87,11 @@ Deno.serve(async (req) => {
     }
 
     if (!tokens?.length) {
-      return reply({ success: true, sent: 0 });
+      return reply({
+        success: true,
+        sent: 0,
+        failed: 0
+      });
     }
 
     const credentials = JSON.parse(
@@ -191,6 +178,8 @@ Deno.serve(async (req) => {
     });
 
   } catch {
-    return reply({ error: "Internal server error" }, 500);
+    return reply({
+      error: "Internal server error"
+    }, 500);
   }
 });
