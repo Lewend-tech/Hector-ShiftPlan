@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#690708">
-<title>HECTOR Payroll V1.4</title>
+<title>HECTOR Payroll V1.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f3f3;color:#251b1b;font:16px system-ui}
@@ -29,8 +29,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 footer{text-align:center;padding:24px;color:#756565}
 small{color:#756565}
 [hidden]{display:none!important}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.stat{background:#f8f4f4;border:1px solid #e5dada;border-radius:12px;padding:15px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:#f8f4f4;border:1px solid #e5dada;border-radius:12px;padding:15px;overflow-wrap:anywhere}
 .stat strong{display:block;font-size:26px;margin-top:6px;color:#690708}
 </style>
 </head>
@@ -40,7 +40,7 @@ small{color:#756565}
 <img src="logo.webp" alt="HECTOR">
 <div>
 <h1>Smart Lohnabrechnung</h1>
-HECTOR Sicherheit GmbH · V1.4
+HECTOR Sicherheit GmbH · V1.5
 </div>
 </header>
 
@@ -59,26 +59,58 @@ Zurück zum Mitarbeiterportal
 
 <section>
 <h2>PDF importieren</h2>
+
 <p class="notice">
 Geschützter Testmodus – Veröffentlichung deaktiviert.
 </p>
+
+<p>
+Unicode-Unterstützung für Namen, Personalnummern,
+Umlaute und Sonderzeichen.
+</p>
+
 <input id="file" type="file" accept="application/pdf,.pdf">
-<button id="analyse">PDF analysieren</button>
+
+<button id="analyse">
+PDF analysieren
+</button>
+
 <progress id="progress" value="0" max="1"></progress>
+
 <p id="status"></p>
+
 </section>
 
 <section>
+
 <h2>Importübersicht</h2>
 
 <div class="stats">
-<div class="stat">PDF-Seiten<strong id="countPages">0</strong></div>
-<div class="stat">Zugeordnet<strong id="countMatched">0</strong></div>
-<div class="stat">Fehler<strong id="countErrors">0</strong></div>
-<div class="stat">Dokumentgruppen<strong id="countGroups">0</strong></div>
+
+<div class="stat">
+PDF-Seiten
+<strong id="countPages">0</strong>
+</div>
+
+<div class="stat">
+Zugeordnet
+<strong id="countMatched">0</strong>
+</div>
+
+<div class="stat">
+Fehler
+<strong id="countErrors">0</strong>
+</div>
+
+<div class="stat">
+Dokumentgruppen
+<strong id="countGroups">0</strong>
+</div>
+
 </div>
 
 <pre id="summary"></pre>
+
 </section>
 
 <section>
@@ -92,6 +124,7 @@ Geschützter Testmodus – Veröffentlichung deaktiviert.
 </section>
 
 <section>
+
 <h2>Prüfung und Testverteilung</h2>
 
 <label>
@@ -112,7 +145,8 @@ Lohnabrechnungen veröffentlichen
 </button>
 
 <p class="notice">
-Der produktive Versand bleibt bis zur Sicherheitsfreigabe deaktiviert.
+Der produktive Versand bleibt bis zur
+Sicherheitsfreigabe deaktiviert.
 </p>
 
 <button id="reset" class="secondary">
@@ -122,9 +156,11 @@ Importansicht zurücksetzen
 <small>
 Bereits veröffentlichte Dokumente bleiben erhalten.
 </small>
+
 </section>
 
 <section>
+
 <h2>Dokumentenverwaltung</h2>
 
 <input id="search" type="search"
@@ -141,19 +177,22 @@ Dokumente aktualisieren
 </button>
 
 <p id="historyStatus"></p>
+
 <div id="history"></div>
 
 </section>
 
 </div>
+
 </main>
 
 <footer>
 HECTOR Sicherheit GmbH<br>
-Interne Dokumentenverwaltung · V1.4
+Interne Dokumentenverwaltung · V1.5
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
+
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
 <script type="module">
@@ -172,8 +211,10 @@ const db = window.supabase.createClient(
 );
 
 const BUCKET = 'hector-payslips';
+
 const MAX_FILE = 10 * 1024 * 1024;
 const MAX_IMPORT = 100 * 1024 * 1024;
+const MAX_PAGES = 1000;
 
 let bytes = null;
 let groups = [];
@@ -185,35 +226,68 @@ let eligible = false;
 let busy = false;
 let urls = [];
 
-const norm = s => String(s ?? '')
-.normalize('NFC')
-.trim()
-.replace(/\s+/g,' ')
-.toLocaleLowerCase('de-DE');
-
-const num = s => {
-
-const v = String(s ?? '')
-.normalize('NFC')
-.trim()
-.toUpperCase();
-
-if(/^\d+$/.test(v))
-return v.replace(/^0+(?=\d)/,'');
-
-return /^[A-Z0-9][A-Z0-9-]{0,31}$/.test(v)
-? v : '';
-
-};
-
 const months =
 'Januar Februar März April Mai Juni Juli August September Oktober November Dezember'
 .split(' ');
 
 const unique = a => [...new Set(a)];
 
+/* Unicode normalization */
+
+const clean = s => String(s ?? '')
+.normalize('NFC')
+.trim()
+.replace(/\s+/gu,' ');
+
+const norm = s => clean(s)
+.toLocaleLowerCase('de-DE');
+
+const nameKey = s => clean(s)
+.replace(/ẞ/g,'ß')
+.toLocaleLowerCase('de-DE');
+
+/*
+Personalnummer:
+- Unicode Latin letters
+- German umlauts
+- ASCII digits
+- Special characters
+- Leading zeros preserved
+- Case-sensitive matching
+*/
+
+function num(s){
+
+const v = String(s ?? '')
+.normalize('NFC')
+.trim();
+
+if(!v || Array.from(v).length > 64)
+return '';
+
+if(!/[\p{Script=Latin}0-9]/u.test(v))
+return '';
+
+if(!/^[\p{Script=Latin}\p{M}0-9._\/+&#@()'’\-]+$/u.test(v))
+return '';
+
+return v;
+
+}
+
+function safeFilename(s){
+
+return String(s ?? '')
+.normalize('NFC')
+.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_')
+.slice(0,100);
+
+}
+
 function say(id,t){
+
 $(id).textContent = t;
+
 }
 
 function check(){
@@ -221,10 +295,15 @@ function check(){
 $('file').disabled = busy;
 $('analyse').disabled = busy;
 $('reset').disabled = busy;
-$('confirm').disabled = busy || !eligible;
+$('refresh').disabled = busy;
+
+$('confirm').disabled =
+busy || !eligible;
 
 $('simulate').disabled =
-busy || !eligible || !$('confirm').checked;
+busy ||
+!eligible ||
+!$('confirm').checked;
 
 $('publish').disabled = true;
 
@@ -257,7 +336,8 @@ const r = await db.from(table)
 .order('id')
 .range(i,i+199);
 
-if(r.error) throw r.error;
+if(r.error)
+throw r.error;
 
 out.push(...r.data);
 
@@ -279,6 +359,7 @@ a.append(h);
 for(const line of lines){
 
 const p = document.createElement('p');
+
 p.textContent = line;
 a.append(p);
 
@@ -287,8 +368,12 @@ a.append(p);
 if(error !== undefined){
 
 const p = document.createElement('p');
+
 p.className = error ? 'bad' : 'ok';
-p.textContent = error || 'Prüfung erfolgreich';
+
+p.textContent =
+error || 'Prüfung erfolgreich';
+
 a.append(p);
 
 }
@@ -302,20 +387,28 @@ return a;
 function action(parent,label,fn){
 
 const b = document.createElement('button');
+
 b.textContent = label;
 
-b.onclick = async () => {
+b.onclick = async()=>{
 
-if(busy) return;
+if(busy)
+return;
 
 b.disabled = true;
 
 try{
+
 await fn();
+
 }catch(e){
+
 alert(e.message || String(e));
+
 }finally{
+
 b.disabled = false;
+
 }
 
 };
@@ -343,17 +436,27 @@ URL.revokeObjectURL(u);
 urls = [];
 
 for(const id of [
-'pages','groups','summary','simulation',
-'status','downloads'
+'pages',
+'groups',
+'summary',
+'simulation',
+'status',
+'downloads'
 ]){
+
 say(id,'');
+
 }
 
 for(const id of [
-'countPages','countMatched',
-'countErrors','countGroups'
+'countPages',
+'countMatched',
+'countErrors',
+'countGroups'
 ]){
+
 say(id,'0');
+
 }
 
 check();
@@ -389,7 +492,7 @@ return Array.from(
 new Uint8Array(
 await crypto.subtle.digest('SHA-256',data)
 ),
-b => b.toString(16).padStart(2,'0')
+b=>b.toString(16).padStart(2,'0')
 ).join('');
 
 }
@@ -397,6 +500,7 @@ b => b.toString(16).padStart(2,'0')
 function openBlob(blob,tab,filename){
 
 const url = URL.createObjectURL(blob);
+
 urls.push(url);
 
 if(tab){
@@ -406,10 +510,16 @@ tab.location.href = url;
 }else{
 
 const a = document.createElement('a');
+
 a.href = url;
-a.download = filename || 'HECTOR-Lohnabrechnung.pdf';
+
+a.download =
+filename || 'HECTOR-Lohnabrechnung.pdf';
+
 document.body.append(a);
+
 a.click();
+
 a.remove();
 
 }
@@ -420,24 +530,30 @@ function preview(a,indices,label){
 
 action(a,label,async()=>{
 
-const tab = window.open('about:blank','_blank');
+const tab =
+window.open('about:blank','_blank');
 
 try{
 
-if(tab) tab.opener = null;
+if(tab)
+tab.opener = null;
 
 await owner();
 
 const data = await split(indices);
 
 openBlob(
-new Blob([data],{type:'application/pdf'}),
+new Blob([data],{
+type:'application/pdf'
+}),
 tab
 );
 
 }catch(e){
 
-if(tab) tab.close();
+if(tab)
+tab.close();
+
 throw e;
 
 }
@@ -446,21 +562,30 @@ throw e;
 
 }
 
+/* PDF recognition engine */
+
 function parse(content,viewport){
 
 const items = content.items
 .filter(i=>i.str && i.str.trim())
 .map(i=>{
 
-const [x,y] = viewport.convertToViewportPoint(
-i.transform[4],i.transform[5]
+const [x,y] =
+viewport.convertToViewportPoint(
+i.transform[4],
+i.transform[5]
 );
 
 return {
-s:i.str.trim(),
+
+s:i.str.normalize('NFC').trim(),
+
 x:x/viewport.width,
+
 y:y/viewport.height,
+
 eol:i.hasEOL
+
 };
 
 });
@@ -482,28 +607,46 @@ last = i;
 
 }
 
+text = text.normalize('NFC');
+
 const test =
-/TESTDOKUMENT|TESTDATEN|NICHT ZUR AUSZAHLUNG|KEINE ECHTE LOHNABRECHNUNG|NUR ZU TESTZWECKEN|TESTABRECHNUNG/i
+/TESTDOKUMENT|TESTDATEN|NICHT ZUR AUSZAHLUNG|KEINE ECHTE LOHNABRECHNUNG|NUR ZU TESTZWECKEN|TESTABRECHNUNG/iu
 .test(text);
 
-const explicitNumbers = unique(
-Array.from(
+/* Explicit personnel numbers */
+
+const rawNumbers = Array.from(
+
 text.matchAll(
-/(?:P\.\s*-\s*Nr\.|Personalnummer|Personal-Nr\.?)\s*:[ \t]*([A-Z0-9][A-Z0-9-]{0,31})(?=\s|$)/gi
+/(?:P\.\s*-\s*Nr\.|Personalnummer|Personal-Nr\.?)[ \t]*:[ \t]*(?:\n[ \t]*)?([^\n]+)/giu
 ),
-m=>num(m[1])
-).filter(Boolean)
+
+m=>m[1].trim()
+
 );
 
+const explicitNumbers = unique(
+rawNumbers.map(num).filter(Boolean)
+);
+
+const invalidExplicit =
+rawNumbers.some(v=>!num(v));
+
+/* Position fallback for numeric payroll formats */
+
 const positionalNumbers = unique(
+
 items.filter(i=>
+
 i.x>.075 &&
 i.x<.155 &&
 i.y>.045 &&
 i.y<.075 &&
-/^\d{1,12}$/.test(i.s)
+/^[0-9]{1,12}$/.test(i.s)
+
 ).map(i=>num(i.s))
 .filter(Boolean)
+
 );
 
 const ns = test
@@ -513,86 +656,168 @@ const ns = test
 ...positionalNumbers
 ]);
 
-const names = unique([
+/* Names with Unicode characters */
+
+const rawNames = [
 
 ...Array.from(
+
 text.matchAll(
-/(?:^|\n)[ \t]*(?:Name|Mitarbeitername|Mitarbeiter)[ \t]*:[ \t]*([^\n]+)/gi
+/(?:^|\n)[ \t]*(?:Name|Mitarbeitername|Mitarbeiter)[ \t]*:[ \t]*(?:\n[ \t]*)?([^\n]+)/giu
 ),
-m=>m[1].trim()
+
+m=>clean(m[1])
+
 ),
 
 ...Array.from(
+
 text.matchAll(
-/(?:^|\n)[ \t]*(?:Herrn|Herr|Frau)[ \t]*\n[ \t]*([^\n]+)/gi
+/(?:^|\n)[ \t]*(?:Herrn|Herr|Frau)[ \t]*\n[ \t]*([^\n]+)/giu
 ),
-m=>m[1].trim()
+
+m=>clean(m[1])
+
 )
 
-].filter(Boolean).map(norm));
+].filter(Boolean);
+
+const names = unique(
+rawNames.map(nameKey)
+);
+
+/* Payroll period */
 
 const periods = unique([
 
 ...Array.from(
+
 text.matchAll(
+
 new RegExp(
 '\\b('+months.join('|')+')\\s+(20\\d{2})\\b',
-'gi'
+'giu'
 )
+
 ),
+
 m=>m[2]+'-'+String(
-months.findIndex(x=>norm(x)===norm(m[1]))+1
+
+months.findIndex(
+x=>norm(x)===norm(m[1])
+)+1
+
 ).padStart(2,'0')
+
 ),
 
 ...Array.from(
+
 text.matchAll(
-/Abrechnungsmonat\s*:\s*(0?[1-9]|1[0-2])\/(20\d{2})/gi
+/Abrechnungsmonat\s*:\s*(0?[1-9]|1[0-2])\/(20\d{2})/giu
 ),
+
 m=>m[2]+'-'+m[1].padStart(2,'0')
+
+),
+
+...Array.from(
+
+text.matchAll(
+/(?:Abrechnungsmonat|Zeitraum)\s*:\s*(20\d{2})-(0[1-9]|1[0-2])/giu
+),
+
+m=>m[1]+'-'+m[2]
+
 )
 
 ]);
+
+/* Page numbers */
+
+const sheetMatches = Array.from(
+
+text.matchAll(
+/\bBlatt\s*:\s*(\d{1,4})(?!\d)(?:[ \t]*(?:\/|von)[ \t]*(\d{1,4})(?!\d))?/giu
+)
+
+);
 
 const sheets = unique([
 
-...Array.from(
-text.matchAll(
-/\bBlatt\s*:\s*(\d{1,4})(?![\d/])/gi
-),
-m=>Number(m[1])
-),
+...sheetMatches.map(m=>Number(m[1])),
 
 ...items.filter(i=>
+
 i.x>.8 &&
 i.y<.065 &&
-/^Blatt\s*:?$/i.test(i.s)
+/^Blatt\s*:?$/iu.test(i.s)
+
 ).flatMap(i=>
+
 items.filter(j=>
+
 j.x>.92 &&
 Math.abs(i.y-j.y)<.004 &&
 /^\d{1,4}$/.test(j.s)
+
 ).map(j=>Number(j.s))
+
 )
 
 ]);
 
+const totals = unique(
+
+sheetMatches
+.filter(m=>m[2]!==undefined)
+.map(m=>Number(m[2]))
+
+);
+
+const sheet =
+sheets.length===1
+? sheets[0]
+: test && sheets.length===0
+? 1
+: 0;
+
 return {
 
-name:names.length===1 ? names[0]:'',
-number:ns.length===1 ? ns[0]:'',
-period:periods.length===1 ? periods[0]:'',
+name:names.length===1
+? names[0]
+: '',
 
-sheet:sheets.length===1
-? sheets[0]
-: test && sheets.length===0 ? 1:0,
+number:ns.length===1 && !invalidExplicit
+? ns[0]
+: '',
 
-implicitSheet:test && sheets.length===0,
+period:periods.length===1
+? periods[0]
+: '',
+
+sheet,
+
+total:totals.length===1
+? totals[0]
+: null,
+
+invalidTotal:
+totals.length>1 ||
+(totals.length===1 &&
+(totals[0]<1 || sheet>totals[0])),
+
+implicitSheet:
+test && sheets.length===0,
 
 heading:
-/Abrechnung\s+der\s+Brutto.Netto.Bezüge/i.test(text)
+
+/Abrechnung\s+der\s+Brutto.Netto.Bezüge/iu
+.test(text)
+
 ||
-(test && /\bLohnabrechnung\b/i.test(text)),
+
+(test && /\bLohnabrechnung\b/iu.test(text)),
 
 test
 
@@ -600,11 +825,15 @@ test
 
 }
 
+/* UI events */
+
 $('confirm').onchange = ()=>{
 
 prepared = [];
+
 say('simulation','');
 say('downloads','');
+
 check();
 
 };
@@ -613,20 +842,26 @@ $('file').onchange = clearImport;
 
 $('reset').onclick = ()=>{
 
-if(busy) return;
+if(busy)
+return;
 
 clearImport();
+
 $('file').value = '';
 
 };
 
+/* Main PDF analysis */
+
 $('analyse').onclick = async()=>{
 
-if(busy) return;
+if(busy)
+return;
 
 clearImport();
 
 busy = true;
+
 check();
 
 let pdf;
@@ -644,8 +879,11 @@ if(f.size > MAX_IMPORT)
 throw Error('Importdatei ist zu groß.');
 
 employees = await all(
+
 'employees',
+
 'id,full_name,email,personnel_number,active,user_id'
+
 );
 
 bytes = new Uint8Array(
@@ -653,52 +891,82 @@ await f.arrayBuffer()
 );
 
 pdf = await pdfjsLib.getDocument({
+
 data:bytes.slice(),
+
 isEvalSupported:false
+
 }).promise;
+
+if(pdf.numPages > MAX_PAGES)
+throw Error('Zu viele PDF-Seiten.');
 
 for(let i=1;i<=pdf.numPages;i++){
 
 const p = await pdf.getPage(i);
 
 const r = parse(
+
 await p.getTextContent(),
+
 p.getViewport({scale:1})
+
 );
 
 r.index = i-1;
 
+/* Exact employee number matching */
+
 const matches = employees.filter(e=>
+
 r.number &&
 num(e.personnel_number)===r.number
+
 );
 
 const e = matches.length===1
 ? matches[0]
 : null;
 
-const localTest =
+/* Local test accounts only */
+
+const localTest = Boolean(
+
 r.test &&
 e &&
-/^TEST\d{3}$/.test(num(e.personnel_number)) &&
-/^test\d{2}@example\.invalid$/i.test(e.email || '');
+/^test\d{2}@example\.invalid$/iu
+.test(e.email || '') &&
+/^Test\s/iu.test(e.full_name || '')
+
+);
 
 r.error =
+
 !r.heading
-? 'Unbekanntes Dokumentformat'
+? 'Unbekanntes Dokumentformat.'
+
 : !r.number || !e
-? 'Personalnummer fehlt oder ist nicht eindeutig.'
-: !r.name || norm(r.name)!==norm(e.full_name)
+? 'Personalnummer fehlt, ist ungültig oder nicht eindeutig.'
+
+: !r.name ||
+nameKey(r.name)!==nameKey(e.full_name)
 ? 'Name und Personalnummer stimmen nicht überein.'
-: !r.period || !r.sheet
-? 'Zeitraum oder Blattnummer fehlt.'
+
+: !r.period || !r.sheet || r.invalidTotal
+? 'Zeitraum oder Blattnummer ungültig.'
+
 : !e.active
 ? 'Mitarbeiterkonto nicht aktiv.'
+
 : !e.user_id && !localTest
 ? 'Mitarbeiterkonto nicht verknüpft.'
+
 : e.user_id &&
-employees.filter(x=>x.user_id===e.user_id).length!==1
+employees.filter(
+x=>x.user_id===e.user_id
+).length!==1
 ? 'Mitarbeiterkonto nicht eindeutig.'
+
 : '';
 
 r.employee = e;
@@ -706,37 +974,65 @@ r.employee = e;
 rows.push(r);
 
 const a = card(
+
 'pages',
+
 'PDF-Seite '+i,
+
 [
+
 'Name: '+(
-e && norm(e.full_name)===norm(r.name)
-? e.full_name : r.name
+
+e && nameKey(e.full_name)===r.name
+
+? e.full_name
+
+: r.name
+
 ),
+
 'Personalnummer: '+r.number,
+
 'Zeitraum: '+r.period,
-'Blatt: '+r.sheet,
-r.test?'TESTDOKUMENT – kein Versand':'',
+
+'Blatt: '+r.sheet+
+(r.total!==null?' von '+r.total:''),
+
+r.test
+? 'TESTDOKUMENT – kein Versand'
+: '',
+
 localTest && !e.user_id
 ? 'Lokaler Test ohne Benutzerkonto'
 : ''
+
 ].filter(Boolean),
+
 r.error
+
 );
 
-preview(a,[r.index],'PDF-Seite ansehen');
+preview(
+a,
+[r.index],
+'PDF-Seite ansehen'
+);
 
-$('progress').value = i/pdf.numPages;
+$('progress').value =
+i/pdf.numPages;
 
 p.cleanup();
 
 }
 
+/* Group pages by employee and period */
+
 const map = new Map();
 
 for(const r of rows.filter(r=>!r.error)){
 
-const key = r.employee.id+'|'+r.period;
+const key =
+r.employee.id+'|'+r.period;
 
 if(!map.has(key))
 map.set(key,[]);
@@ -747,49 +1043,107 @@ map.get(key).push(r);
 
 for(const rs of map.values()){
 
+const declaredTotals = unique(
+
+rs.filter(r=>r.total!==null)
+.map(r=>r.total)
+
+);
+
 const valid =
+
 rs.every((r,i)=>
+
 r.sheet===i+1 &&
-(i===0 || r.index===rs[i-1].index+1)
+
+(i===0 ||
+r.index===rs[i-1].index+1)
+
 )
+
 &&
+
 (
 rs.length===1 ||
 rs.every(r=>!r.implicitSheet)
 )
+
 &&
-rs.every(r=>r.test===rs[0].test);
+
+rs.every(r=>r.test===rs[0].test)
+
+&&
+
+(
+declaredTotals.length===0 ||
+(
+declaredTotals.length===1 &&
+declaredTotals[0]===rs.length
+)
+);
 
 groups.push({rs,valid});
 
 const a = card(
+
 'groups',
+
 rs[0].employee.full_name,
+
 [
+
 'Personalnummer: '+rs[0].number,
+
 'Zeitraum: '+rs[0].period,
-'Seiten: '+rs.map(r=>r.index+1).join(', '),
-rs[0].test?'Nur lokale Testverteilung':''
+
+'Seiten: '+rs.map(
+r=>r.index+1
+).join(', '),
+
+'Anzahl: '+rs.length,
+
+rs[0].test
+? 'Nur lokale Testverteilung'
+: ''
+
 ].filter(Boolean),
-valid?'':'Blattfolge oder Dokumentgruppe nicht eindeutig.'
+
+valid
+? ''
+: 'Blattfolge oder Dokumentgruppe nicht eindeutig.'
+
 );
 
 preview(
+
 a,
+
 rs.map(r=>r.index),
+
 'Dokumentgruppe ansehen'
+
 );
 
 }
 
 eligible =
+
 rows.length>0 &&
+
 rows.every(r=>!r.error) &&
+
 groups.length>0 &&
+
 groups.every(g=>g.valid);
 
-const matched = rows.filter(r=>!r.error).length;
-const errors = rows.filter(r=>r.error).length;
+const matched =
+rows.filter(r=>!r.error).length;
+
+const errors =
+rows.filter(r=>r.error).length;
+
+const invalidGroups =
+groups.filter(g=>!g.valid).length;
 
 say('countPages',rows.length);
 say('countMatched',matched);
@@ -797,34 +1151,54 @@ say('countErrors',errors);
 say('countGroups',groups.length);
 
 say('summary',[
+
 'PDF-Seiten: '+rows.length,
+
 'Zugeordnet: '+matched,
+
 'Nicht freigegeben: '+errors,
+
 'Dokumentgruppen: '+groups.length,
-'Ungültige Gruppen: '+groups.filter(g=>!g.valid).length,
+
+'Ungültige Gruppen: '+invalidGroups,
+
 'Mitarbeiter: '+employees.length,
-'Testseiten: '+rows.filter(r=>r.test).length
+
+'Testseiten: '+rows.filter(r=>r.test).length,
+
+'Unicode: Aktiv',
+
+'Führende Nullen: Erhalten',
+
+'Produktiver Versand: Deaktiviert'
+
 ].join('\n'));
 
 say('status',eligible
+
 ? 'Analyse abgeschlossen. Manuelle Prüfung erforderlich.'
+
 : 'Fehler erkannt. Veröffentlichung gesperrt.'
+
 );
 
 }catch(e){
 
 eligible = false;
+
 say('status',e.message || String(e));
 
 }finally{
 
 try{
 
-if(pdf) await pdf.destroy();
+if(pdf)
+await pdf.destroy();
 
 }finally{
 
 busy = false;
+
 check();
 
 }
@@ -833,14 +1207,25 @@ check();
 
 };
 
+/* Secure local splitting */
+
 $('simulate').onclick = async()=>{
 
-if(busy || !eligible || !$('confirm').checked)
+if(
+
+busy ||
+!eligible ||
+!$('confirm').checked
+
+)
 return;
 
 busy = true;
+
 prepared = [];
+
 say('downloads','');
+
 check();
 
 try{
@@ -848,6 +1233,8 @@ try{
 await owner();
 
 const result = [];
+
+const hashes = new Set();
 
 for(const g of groups){
 
@@ -869,9 +1256,13 @@ await PDFLib.PDFDocument.load(data);
 if(checkPdf.getPageCount()!==g.rs.length)
 throw Error('Seitenzahl stimmt nicht.');
 
-const verification = await pdfjsLib.getDocument({
+const verification =
+await pdfjsLib.getDocument({
+
 data:data.slice(),
+
 isEvalSupported:false
+
 }).promise;
 
 try{
@@ -881,20 +1272,38 @@ for(let i=1;i<=verification.numPages;i++){
 const p = await verification.getPage(i);
 
 const parsed = parse(
+
 await p.getTextContent(),
+
 p.getViewport({scale:1})
+
 );
 
 const expected = g.rs[i-1];
 
 if(
+
 parsed.number!==expected.number ||
+
 parsed.name!==expected.name ||
+
 parsed.period!==expected.period ||
+
 parsed.sheet!==expected.sheet ||
+
+parsed.total!==expected.total ||
+
+parsed.invalidTotal ||
+
+parsed.heading!==expected.heading ||
+
 parsed.test!==expected.test
+
 )
-throw Error('Dokumentprüfung nach Aufteilung fehlgeschlagen.');
+
+throw Error(
+'Dokumentprüfung nach Aufteilung fehlgeschlagen.'
+);
 
 p.cleanup();
 
@@ -908,6 +1317,11 @@ await verification.destroy();
 
 const hash = await sha256(data);
 
+if(hashes.has(hash))
+throw Error('Doppeltes Einzeldokument erkannt.');
+
+hashes.add(hash);
+
 const [year,month] =
 r.period.split('-').map(Number);
 
@@ -916,24 +1330,39 @@ prepared.push({
 data,
 
 name:r.employee.full_name,
+
 number:r.number,
+
 period:r.period,
 
 meta:{
+
 employee_id:r.employee.id,
+
 user_id:r.employee.user_id,
+
 payroll_month:month,
+
 payroll_year:year,
+
 document_hash:hash
+
 }
 
 });
 
 result.push(
+
 r.employee.full_name+
+
 ' · '+r.number+
+
 ': '+g.rs.length+
-' Seiten · SHA-256 '+hash.slice(0,12)+'…'
+
+' Seiten · SHA-256 '+
+
+hash.slice(0,12)+'…'
+
 );
 
 }
@@ -942,64 +1371,107 @@ if(prepared.length!==groups.length)
 throw Error('Dokumentanzahl stimmt nicht.');
 
 say('simulation',
+
 'Lokaler Test erfolgreich.\n'+
+
 'Erstellte Einzeldokumente: '+prepared.length+'\n'+
+
 'Keine Daten veröffentlicht.\n\n'+
+
 result.join('\n')
+
 );
 
 for(const p of prepared){
 
 const a = card(
+
 'downloads',
+
 p.name,
+
 [
+
 'Personalnummer: '+p.number,
+
 'Zeitraum: '+p.period
+
 ]
+
 );
 
-action(a,'Einzeldokument herunterladen',async()=>{
+action(
+
+a,
+
+'Einzeldokument herunterladen',
+
+async()=>{
 
 await owner();
 
 openBlob(
-new Blob([p.data],{type:'application/pdf'}),
+
+new Blob([p.data],{
+
+type:'application/pdf'
+
+}),
+
 null,
-'HECTOR-'+p.number+'-'+p.period+'.pdf'
+
+'HECTOR-'+
+
+safeFilename(p.number)+
+
+'-'+p.period+'.pdf'
+
 );
 
-});
+}
+
+);
 
 }
 
 }catch(e){
 
 prepared = [];
+
 say('downloads','');
+
 say('simulation',e.message || String(e));
 
 }finally{
 
 busy = false;
+
 check();
 
 }
 
 };
 
+/* Document archive */
+
 async function loadHistory(){
 
 await owner();
 
 const historyEmployees = await all(
+
 'employees',
-'id,full_name,user_id,active'
+
+'id,full_name,user_id,active,personnel_number'
+
 );
 
 history = await all(
+
 'payslips',
+
 'id,employee_id,payroll_month,payroll_year,file_path,created_at,admin_archived_at'
+
 );
 
 history = history.map(p=>({
@@ -1007,13 +1479,18 @@ history = history.map(p=>({
 ...p,
 
 employee:historyEmployees.find(
+
 e=>e.id===p.employee_id
+
 )
 
 }));
 
 history.sort((a,b)=>
-new Date(b.created_at)-new Date(a.created_at)
+
+new Date(b.created_at)-
+new Date(a.created_at)
+
 );
 
 renderHistory();
@@ -1025,6 +1502,7 @@ function renderHistory(){
 say('history','');
 
 const query = norm($('search').value);
+
 const filter = $('filter').value;
 
 let count = 0;
@@ -1033,10 +1511,14 @@ for(const p of history){
 
 const e = p.employee;
 
-const name = e?.full_name || 'Unbekannt';
+const name =
+e?.full_name || 'Unbekannt';
 
 const period =
-String(p.payroll_month).padStart(2,'0')+
+
+String(p.payroll_month)
+.padStart(2,'0')+
+
 '/'+p.payroll_year;
 
 if(filter==='active' && p.admin_archived_at)
@@ -1045,47 +1527,84 @@ continue;
 if(filter==='archived' && !p.admin_archived_at)
 continue;
 
-if(query && !norm(name+' '+period).includes(query))
+if(
+
+query &&
+
+!norm(
+
+name+' '+period+' '+
+
+(e?.personnel_number || '')
+
+).includes(query)
+
+)
 continue;
 
 count++;
 
 const a = card(
+
 'history',
+
 name,
+
 [
+
+'Personalnummer: '+
+
+(e?.personnel_number || '–'),
+
 'Abrechnungszeitraum: '+period,
+
 'Veröffentlicht: '+
-new Date(p.created_at).toLocaleString('de-DE'),
+
+new Date(p.created_at)
+.toLocaleString('de-DE'),
+
 'Status: '+(
+
 p.admin_archived_at
+
 ? 'Archiviert'
+
 : 'Veröffentlicht'
+
 )
+
 ]
+
 );
 
 action(a,'PDF öffnen',async()=>{
 
-const tab = window.open('about:blank','_blank');
+const tab =
+window.open('about:blank','_blank');
 
 try{
 
-if(tab) tab.opener = null;
+if(tab)
+tab.opener = null;
 
 await owner();
 
 const r = await db.storage
+
 .from(BUCKET)
+
 .download(p.file_path);
 
-if(r.error) throw r.error;
+if(r.error)
+throw r.error;
 
 openBlob(r.data,tab);
 
 }catch(err){
 
-if(tab) tab.close();
+if(tab)
+tab.close();
+
 throw err;
 
 }
@@ -1093,35 +1612,65 @@ throw err;
 });
 
 action(
+
 a,
+
 p.admin_archived_at
+
 ? 'Aus Archiv wiederherstellen'
+
 : 'Archivieren',
+
 async()=>{
 
 await owner();
 
+if(!window.confirm(
+
+p.admin_archived_at
+
+? 'Dokument wiederherstellen?'
+
+: 'Dokument archivieren?'
+
+))
+return;
+
 const r = await db.rpc(
+
 'hector_archive_document',
+
 {
+
 p_type:'payslip',
+
 p_id:p.id,
+
 p_archive:!p.admin_archived_at
+
 }
+
 );
 
-if(r.error) throw r.error;
+if(r.error)
+throw r.error;
 
 await loadHistory();
 
 }
+
 );
 
 if(e?.active && e.user_id){
 
-const b = document.createElement('button');
-b.textContent = 'Erinnerung erneut senden';
+const b =
+document.createElement('button');
+
+b.textContent =
+'Erinnerung erneut senden';
+
 b.disabled = true;
+
 a.append(b);
 
 }
@@ -1133,9 +1682,13 @@ say('historyStatus',count+' Dokumente');
 }
 
 $('search').oninput = renderHistory;
+
 $('filter').onchange = renderHistory;
 
 $('refresh').onclick = async()=>{
+
+if(busy)
+return;
 
 try{
 
@@ -1154,6 +1707,8 @@ window.addEventListener('pagehide',()=>{
 for(const url of urls)
 URL.revokeObjectURL(url);
 
+urls = [];
+
 });
 
 async function init(){
@@ -1162,8 +1717,12 @@ try{
 
 await owner();
 
-say('auth',
+say(
+
+'auth',
+
 'Berechtigung bestätigt – Firmeninhaber'
+
 );
 
 $('work').hidden = false;
@@ -1183,6 +1742,7 @@ say('historyStatus',e.message);
 }catch(e){
 
 $('work').hidden = true;
+
 say('auth',e.message);
 
 }
@@ -1192,5 +1752,6 @@ say('auth',e.message);
 init();
 
 </script>
+
 </body>
 </html>
