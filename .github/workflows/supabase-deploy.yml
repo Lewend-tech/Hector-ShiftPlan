@@ -1,0 +1,22 @@
+name: Supabase Connection Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connection-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test Supabase connection
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          curl --fail --silent --show-error \
+            --output /dev/null \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/bctprgqpdnnpcpurvdiq/functions"
+          echo "Supabase connection successful"
